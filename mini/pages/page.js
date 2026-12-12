@@ -4,7 +4,7 @@ module.exports = (tab) => {
   if (require('../config').baseUrl) return require('./online')(tab)
   const p = demo()
   p.onLoad = function () {
-    this.data = { ...this.data, ...getApp().shared, tab }
+    this.setData({ ...getApp().shared, tab })
     demo().onLoad.call(this)
   }
   p.onShow = function () {

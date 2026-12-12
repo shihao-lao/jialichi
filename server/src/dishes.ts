@@ -61,7 +61,7 @@ export async function dishes({ c, fid, path, role, method, b }: Context) {
     Number.isInteger(b.c) &&
       Number(b.c) >= 1 &&
       Number(b.c) <= 4 &&
-      (!minutes ||
+      (minutes === null ||
         (Number.isInteger(minutes) && minutes > 0 && minutes < 1000)) &&
       typeof b.live === 'boolean'
   )
@@ -95,5 +95,10 @@ export async function dishes({ c, fid, path, role, method, b }: Context) {
         fields
       )
   check(r.rowCount, 409, '菜品已变化，请刷新')
+  if (id)
+    await c.query(
+      "update meals set version=version+1 where family_id=$1 and status='OPEN' and meal_date=(now() at time zone 'Asia/Shanghai')::date",
+      [fid]
+    )
   return r.rows[0]
 }

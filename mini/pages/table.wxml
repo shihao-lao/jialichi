@@ -1,11 +1,14 @@
 <view wx:if="{{error}}" class="hint" bindtap="tap" data-a="retry">{{error}} · 点击刷新</view>
 <view wx:if="{{ready}}" class="app"><include src="../components/header.wxml"/>
 <block wx:if="{{tab===1}}">
-<view class="heading">今日{{slots[slot]}} · {{orders.length}} 人点单</view>
-<view wx:if="{{!orders.length}}" class="empty">还没人点菜，先选几道吧<view class="btn" bindtap="tap" data-a="tab" data-v="0">去点菜</view></view>
+<view class="heading">今日{{slots[slot]}} {{online&&!chef?'· 我的点单':'· '+orders.length+' 人点单'}}</view>
+<view wx:if="{{online}}" class="muted">{{date}}　上次同步 {{stamp}}</view>
+<view wx:if="{{online&&status}}" class="hint">本餐菜单<view wx:for="{{final}}" wx:key="id">{{item.name}}</view></view>
+<view wx:if="{{online&&mine&&!status}}" class="row line"><view bindtap="tap" data-a="tab" data-v="0">修改我的点单</view><view bindtap="tap" data-a="cancel">撤单</view></view>
+<view wx:if="{{!orders.length&&!status}}" class="empty">还没人点菜，先选几道吧<view class="btn" bindtap="tap" data-a="tab" data-v="0">去点菜</view></view>
 <view wx:if="{{chef&&!status&&orders.length}}" class="hint">点击菜品选择要做的菜，确认后截止点单</view>
-<view wx:for="{{list}}" wx:key="id" class="card row" bindtap="tap" data-a="choose" data-v="{{item.id}}"><view><view class="name">{{item.name}}</view><view class="muted">{{item.names}} · {{item.names.length}} 人想吃</view></view><view class="green">{{item.selected?(status?'已采纳':chef?'✓ 做这道':'待确认'):'这次不做'}}</view></view>
-<view wx:for="{{notes}}" wx:key="name" class="hint">{{item.name}} 留言　{{item.note}}</view>
+<view wx:for="{{list}}" wx:key="id" class="card row" bindtap="tap" data-a="choose" data-v="{{item.id}}"><view><view class="name">{{item.name}}</view><view class="muted">{{online?item.namesText:item.names}} · {{item.names.length}} 人想吃</view></view><view class="green">{{online&&!status&&!item.live?'已下架':item.selected?(status?'已采纳':chef?'✓ 做这道':'待确认'):'这次不做'}}</view></view>
+<view wx:for="{{notes}}" wx:key="uid" class="hint">{{item.name}} 留言　{{item.note}}</view>
 <view wx:if="{{chef&&orders.length&&status!==2}}" class="btn" bindtap="tap" data-a="{{status?'done':'confirm'}}" data-v="0">{{status?'开饭啦！':'确认菜单'}}</view>
 </block>
 <include src="../components/footer.wxml"/></view>

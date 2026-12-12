@@ -1,6 +1,7 @@
 const { api } = require('../services/api')
 const { members } = require('../services/members')
 const { fetchDishes, action } = require('../services/dishes')
+const meals = require('../services/meals')
 const pages = ['menu', 'table', 'kitchen', 'family']
 const go = (n) => wx.redirectTo({ url: '/pages/' + pages[n] })
 module.exports = (tab) => ({
@@ -37,7 +38,21 @@ module.exports = (tab) => ({
   onPullDownRefresh() {
     this.run(() => this.load()).finally(() => wx.stopPullDownRefresh())
   },
+  onShow() {
+    if (tab !== 1) return
+    const update = () => {
+      if (this.key && this.data.ready && !this.data.modal)
+        this.run(() => meals.sync(this))
+    }
+    update()
+    clearInterval(this.timer)
+    this.timer = setInterval(update, 5000)
+  },
+  onHide() {
+    clearInterval(this.timer)
+  },
   onUnload() {
+    clearInterval(this.timer)
     this.closed = true
   },
   async run(fn) {
@@ -65,6 +80,21 @@ module.exports = (tab) => ({
       homes.find((x) => x.id === wx.getStorageSync('active')) || homes[0]
     const chef = !!h && h.role !== 'member'
     if ((!h || (!chef && tab === 2)) && tab !== 3) return go(3)
+    if (this.fid && this.fid !== h?.id) {
+      getApp().drafts = {}
+      this.setData({
+        menu: [],
+        orders: [],
+        final: [],
+        list: [],
+        notes: [],
+        shareToken: '',
+        dishes: [],
+        picked: [],
+        cart: [],
+        form: {}
+      })
+    }
     this.fid = h && h.id
     this.base = '/families/' + this.fid
     const group =
@@ -86,15 +116,35 @@ module.exports = (tab) => ({
       modal: ''
     })
     if (h && (tab === 0 || tab === 2)) await fetchDishes(this)
+    if (h && tab < 2)
+      await meals.sync(
+        this,
+        getApp().slot === undefined ? 2 : getApp().slot,
+        true
+      )
     if (this.query.invite) await members(this, 'inspect')
   },
   input(e) {
+    if (e.currentTarget.dataset.k === 'note')
+      meals.draft(this, { note: e.detail.value })
     this.setData({ [e.currentTarget.dataset.k]: e.detail.value })
   },
   tap(e) {
     this.run(async () => {
       const { a, v } = e.currentTarget.dataset,
         s = this.data
+      if (
+        [
+          'slot',
+          'pick',
+          'choose',
+          'confirm',
+          'submit',
+          'cancel',
+          'done'
+        ].includes(a)
+      )
+        return meals.handle(this, a, v)
       if (a === 'tab') return go(Number(v))
       if (a === 'open') return this.setData({ modal: v, newHome: '' })
       if (a === 'retry') return this.load()

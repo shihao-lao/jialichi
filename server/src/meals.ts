@@ -1,0 +1,132 @@
+import { check, clean, type Context } from './db'
+function selected(ids: unknown) {
+  check(
+    Array.isArray(ids) &&
+      ids.length > 0 &&
+      ids.length <= 100 &&
+      ids.every((id) => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id))
+  )
+  return [...new Set<string>(ids)]
+}
+export async function meals({ c, uid, fid, role, path, method, b }: Context) {
+  if (!fid || !path.startsWith('/meals/')) return
+  const today = (
+    await c.query(
+      "select (now() at time zone 'Asia/Shanghai')::date::text as day"
+    )
+  ).rows[0].day
+  const parts = path.split('/'),
+    id = parts[2],
+    action = parts.slice(3).join('/')
+  const chef = role !== 'member'
+  if (method === 'GET') {
+    check(id === today, 409, '日期已变化，请刷新')
+    check(/^[012]$/.test(action))
+    const args = [fid, today, action]
+    await c.query(
+      'insert into meals(family_id,meal_date,slot) values($1,$2,$3) on conflict do nothing',
+      args
+    )
+    const meal = (
+      await c.query(
+        'select id,status,version from meals where family_id=$1 and meal_date=$2 and slot=$3',
+        args
+      )
+    ).rows[0]
+    const orders = (
+      await c.query(
+        `select o.uid,u.name,o.note,o.version,o.active,
+ coalesce((select json_agg(json_build_object('id',i.dish_id,'name',i.name,'live',d.live) order by i.name) from order_items i join dishes d on d.id=i.dish_id and d.family_id=i.family_id where i.family_id=o.family_id and i.order_id=o.id),'[]') as items
+ from orders o join users u on u.id=o.uid where o.family_id=$1 and o.meal_id=$2 and (o.uid=$3 or ($4 and o.active)) order by o.uid`,
+        [fid, meal.id, uid, chef]
+      )
+    ).rows
+    const mine = orders.find((o) => o.uid === uid)
+    const final = (
+      await c.query(
+        'select dish_id as id,name from meal_dishes where family_id=$1 and meal_id=$2 order by name',
+        [fid, meal.id]
+      )
+    ).rows
+    return {
+      ...meal,
+      chef,
+      orders: orders.filter((o) => o.active),
+      orderVersion: mine?.version || 0,
+      final
+    }
+  }
+  const args = [fid, id]
+  const meal = (
+    await c.query(
+      'select status,version,meal_date::text as day from meals where family_id=$1 and id=$2 for update',
+      args
+    )
+  ).rows[0]
+  check(meal, 404, '未找到餐次')
+  check(meal.day === today, 409, '本餐已过期')
+  if (action === 'ready' && method === 'POST') {
+    check(chef, 403, '仅厨师可操作')
+    check(meal.status === 'PREPARING', 409, '餐次状态已变化')
+    await c.query(
+      "update meals set status='READY',version=version+1 where family_id=$1 and id=$2",
+      args
+    )
+    return { ok: true }
+  }
+  check(meal.status === 'OPEN', 409, '本餐已截止')
+  if (action === 'orders/me' && ['PUT', 'DELETE'].includes(method)) {
+    const key = [...args, uid]
+    const old = (
+      await c.query(
+        'select version,active from orders where family_id=$1 and meal_id=$2 and uid=$3',
+        key
+      )
+    ).rows[0]
+    check((old?.version || 0) === b.orderVersion, 409, '本人点单已更新，请刷新')
+    if (method === 'DELETE') {
+      check(old?.active, 409, '已撤单')
+      await c.query(
+        "update orders set active=false,version=version+1,note='' where family_id=$1 and meal_id=$2 and uid=$3",
+        key
+      )
+    } else {
+      const ids = selected(b.ids)
+      const order = (
+        await c.query(
+          `insert into orders(family_id,meal_id,uid,note) values($1,$2,$3,$4)
+ on conflict(family_id,meal_id,uid) do update set note=excluded.note,active=true,version=orders.version+1 returning id`,
+          [...key, clean(b.note ?? '', 120, 0)]
+        )
+      ).rows[0]
+      await c.query(
+        'delete from order_items where family_id=$1 and order_id=$2',
+        [fid, order.id]
+      )
+      const rows = await c.query(
+        'insert into order_items select family_id,$2,id,name from dishes where family_id=$1 and id=any($3::uuid[]) and live',
+        [fid, order.id, ids]
+      )
+      check(rows.rowCount === ids.length, 422, '有菜品已下架，请刷新后重选')
+    }
+    await c.query(
+      'update meals set version=version+1 where family_id=$1 and id=$2',
+      args
+    )
+    return { ok: true }
+  }
+  check(action === 'confirm' && method === 'POST', 404, '未找到操作')
+  check(chef, 403, '仅厨师可确认')
+  check(meal.version === b.mealVersion, 409, '点单有更新，请重新确认')
+  const ids = selected(b.ids)
+  const rows = await c.query(
+    `insert into meal_dishes select d.family_id,$2,d.id,d.name from dishes d where d.family_id=$1 and live and d.id=any($3::uuid[]) and exists(select 1 from order_items i join orders o on i.family_id=o.family_id and i.order_id=o.id where i.family_id=$1 and i.dish_id=d.id and o.meal_id=$2 and o.active)`,
+    [...args, ids]
+  )
+  check(rows.rowCount === ids.length, 409, '菜品已变化，请重新选择')
+  await c.query(
+    "update meals set version=version+1,status='PREPARING',confirmed_by=$3,confirmed_at=now() where family_id=$1 and id=$2",
+    [...args, uid]
+  )
+  return { ok: true }
+}

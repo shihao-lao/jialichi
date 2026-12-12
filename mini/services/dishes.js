@@ -69,14 +69,12 @@ async function save(page, form) {
   let { id, name, c, desc, time, asset, live, version, temp } = form
   if (temp) {
     const image = await new Promise((resolve, reject) =>
-      wx
-        .getFileSystemManager()
-        .readFile({
-          filePath: temp,
-          encoding: 'base64',
-          success: (f) => resolve(f.data),
-          fail: () => reject(new Error('请重新选择图片'))
-        })
+      wx.getFileSystemManager().readFile({
+        filePath: temp,
+        encoding: 'base64',
+        success: (f) => resolve(f.data),
+        fail: () => reject(new Error('请重新选择图片'))
+      })
     )
     if (image.length > 1400000) throw new Error('图片过大，请换小图')
     asset = (await api(page.base + '/assets', 'POST', { image })).id

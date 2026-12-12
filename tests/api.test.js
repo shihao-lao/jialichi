@@ -93,7 +93,67 @@ test('PostgreSQL 家庭接口', { skip: !process.env.TEST_DB }, async (t) => {
   await call(b, f + '/assets/' + asset, 'GET', {}, 404)
   await call(a, f + '/members/' + uid, 'PATCH', { role: 'chef' })
   const rev = await call(b, f + '/invites', 'POST')
+  const day = require('../mini/domain/meal').day()
+  const view = (token, slot = 2) =>
+    call(token, f + '/meals/' + day + '/' + slot)
+  const root = f + '/meals/' + (await view(a)).id
+  const order = root + '/orders/me',
+    cart = { ids: [meat.id], orderVersion: 0, note: '少糖' }
+  await call(b, order, 'PUT', cart, 422)
+  await call(a, f + '/dishes/' + meat.id, 'PATCH', { ...dish, version: 2 })
+  const req = randomUUID()
+  await Promise.all([
+    call(a, order, 'PUT', cart),
+    call(b, order, 'PUT', cart, 200, req)
+  ])
+  await call(b, order, 'PUT', cart, 200, req)
+  assert.equal((await view(a)).orders.length, 2)
+  assert.equal((await view(b, 1)).orders.length, 0)
+  const lunch = await view(a, 1)
+  const lunchPath = f + '/meals/' + lunch.id
+  await call(a, lunchPath + '/orders/me', 'PUT', cart)
+  const concurrent = await Promise.allSettled([
+    call(b, lunchPath + '/orders/me', 'PUT', cart),
+    call(a, lunchPath + '/confirm', 'POST', { ids: cart.ids, mealVersion: 1 })
+  ])
+  assert.equal(concurrent.filter((x) => x.status === 'fulfilled').length, 1)
+  assert.match(
+    concurrent.find((x) => x.status === 'rejected').reason.message,
+    /409/
+  )
+  const after = await view(a, 1)
+  assert.equal(after.orders.length, after.status === 'OPEN' ? 2 : 1)
+  const before = await view(a)
+  await call(b, order, 'DELETE', { orderVersion: 1 })
+  assert.equal((await view(a)).orders.length, 1)
+  await call(
+    a,
+    root + '/confirm',
+    'POST',
+    { ids: cart.ids, mealVersion: before.version },
+    409
+  )
+  await call(b, order, 'PUT', { ...cart, orderVersion: 2 })
+  const version = (await view(a)).version
+  const confirm = (who) =>
+    call(who, root + '/confirm', 'POST', {
+      ids: cart.ids,
+      mealVersion: version
+    })
+  const race = await Promise.allSettled([confirm(a), confirm(b)])
+  assert.equal(race.filter((x) => x.status === 'fulfilled').length, 1)
+  assert.match(race.find((x) => x.status === 'rejected').reason.message, /409/)
+  await call(b, order, 'PUT', cart, 409)
+  await call(a, root + '/ready', 'POST')
+  await call(a, f + '/dishes/' + meat.id, 'PATCH', {
+    ...dish,
+    name: '换了名字',
+    version: 3
+  })
+  assert.equal((await view(a)).final[0].name, '红烧肉')
+  assert.equal((await view(a)).status, 'READY')
   await call(a, f + '/members/' + uid, 'PATCH', { role: 'member' })
+  assert.equal((await view(b)).orders.length, 1)
   await call(b, '/join-requests', 'POST', { token: rev.token }, 404)
   await call(a, f + '/invites/' + invite.id, 'DELETE')
   await call(b, '/join-requests', 'POST', { token: invite.token }, 404)

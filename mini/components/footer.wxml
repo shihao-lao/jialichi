@@ -4,7 +4,7 @@
 <view class="sheet"><view class="close" bindtap="tap" data-a="open" data-v="">×</view>
 <block wx:if="{{modal==='cart'}}"><view class="heading">今日{{slots[slot]}} · {{people[who]}}</view>
 <view wx:for="{{picked}}" wx:key="id" class="row line" bindtap="tap" data-a="pick" data-v="{{item.id}}">{{item.name}}<view class="muted">移除</view></view>
-<input placeholder="给大厨留言，比如少放辣" value="{{note}}" data-k="note" bindinput="input"/>
+<input maxlength="120" placeholder="给大厨留言，比如少放辣" value="{{note}}" data-k="note" bindinput="input"/>
 <view wx:if="{{picked.length}}" class="btn" bindtap="tap" data-a="submit" data-v="0">{{mine?'替换本餐点单':'提交点单'}}</view></block>
 <block wx:if="{{modal==='families'}}"><view class="heading">切换家庭</view>
 <view wx:for="{{homes}}" wx:key="*this" class="line" bindtap="tap" data-a="home" data-v="{{index}}">{{item}} {{active===index?'✓':''}}</view>
