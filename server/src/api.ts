@@ -1,3 +1,4 @@
+import { family } from './family'
 import { createServer } from 'node:http'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { transaction, Failure, check, clean, hash, type Context } from './db'
@@ -47,6 +48,8 @@ async function route(ctx: Context) {
     return home
   }
   if (fid && path === '' && method === 'GET') return { id: fid, role: ctx.role }
+  const familyResult = await family(ctx)
+  if (familyResult) return familyResult
   throw new Failure(404, '未找到资源')
 }
 export function createApi(identity = wechat) {
@@ -134,6 +137,7 @@ export function createApi(identity = wechat) {
           return old.result
         }
         const result = await route(ctx)
+        if (path === '/invites') return result
         await c.query(
           'insert into requests(uid,request_id,fingerprint,result) values($1,$2,$3,$4)',
           [uid, requestId, fp, result]

@@ -1,4 +1,5 @@
 const { api } = require('../services/api')
+const { members } = require('../services/members')
 const pages = ['menu', 'table', 'kitchen', 'family']
 const go = (n) => wx.redirectTo({ url: '/pages/' + pages[n] })
 module.exports = (tab) => ({
@@ -23,6 +24,14 @@ module.exports = (tab) => ({
   onLoad(query) {
     this.query = query
     this.run(() => this.load())
+  },
+  onShareAppMessage() {
+    return this.data.shareToken
+      ? {
+          title: '来「' + this.data.home + '」一起点菜',
+          path: '/pages/family?invite=' + this.data.shareToken
+        }
+      : { title: '家里吃', path: '/pages/menu' }
   },
   onUnload() {
     this.closed = true
@@ -54,7 +63,12 @@ module.exports = (tab) => ({
     if ((!h || (!chef && tab === 2)) && tab !== 3) return go(3)
     this.fid = h && h.id
     this.base = '/families/' + this.fid
+    const group =
+      tab === 3 && h
+        ? await api(this.base + '/members')
+        : { members: [], pending: [], invites: [] }
     this.setData({
+      ...group,
       uid,
       display: name,
       homes: homes.map((x) => x.name),
@@ -67,6 +81,7 @@ module.exports = (tab) => ({
       error: '',
       modal: ''
     })
+    if (this.query.invite) await members(this, 'inspect')
   },
   input(e) {
     this.setData({ [e.currentTarget.dataset.k]: e.detail.value })
@@ -87,6 +102,7 @@ module.exports = (tab) => ({
         getApp().drafts = {}
         return go(0)
       }
+      return members(this, a, v)
     })
   }
 })

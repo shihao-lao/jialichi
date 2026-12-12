@@ -1,0 +1,14 @@
+<block wx:if="{{online}}">
+<view class="card row"><input placeholder="设置我的昵称" data-k="nickname" maxlength="16" bindinput="input"/><view bindtap="tap" data-a="nickname">保存</view></view>
+<view wx:if="{{invite}}" class="hint">邀请加入「{{invite.name}}」
+<view wx:if="{{invite.state==='new'}}" class="btn" bindtap="tap" data-a="apply">申请加入</view>
+<view wx:else bindtap="tap" data-a="inspect">{{invite.state==='pending'?'等待审核 · 刷新':'申请已结束，请联系管理员'}}</view></view>
+<view class="btn" wx:if="{{chef}}" bindtap="tap" data-a="invite">生成 24 小时邀请</view>
+<button wx:if="{{chef&&shareToken}}" open-type="share">发给微信好友</button>
+<view wx:for="{{invites}}" wx:key="id" class="line row">{{item.until}} 到期 · {{index+1}}<view bindtap="tap" data-a="revoke" data-v="{{item.id}}">撤销</view></view>
+<view wx:for="{{pending}}" wx:key="id" class="card row">{{item.name}} 申请加入<view bindtap="tap" data-a="approve" data-v="{{item.id}}">同意</view><view bindtap="tap" data-a="reject" data-v="{{item.id}}">拒绝</view></view>
+<view wx:if="{{admin}}" bindtap="tap" data-a="retry" class="green">刷新入家申请</view>
+<view wx:for="{{members}}" wx:key="uid" class="card">{{item.name}} · {{item.role==='admin'?'管理员':item.role==='chef'?'厨师':'家人'}}
+<view wx:if="{{admin&&uid!==item.uid}}" class="line row"><view bindtap="tap" data-a="{{item.role==='chef'?'member':'chef'}}" data-v="{{item.uid}}">{{item.role==='chef'?'改为家人':'设为厨师'}}</view><view bindtap="tap" data-a="admin" data-v="{{item.uid}}">转让管理权</view><view bindtap="tap" data-a="remove" data-v="{{item.uid}}">移除</view></view>
+<view wx:if="{{!admin&&uid===item.uid}}" bindtap="tap" data-a="remove" data-v="{{uid}}">退出家庭</view></view>
+</block>

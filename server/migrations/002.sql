@@ -1,0 +1,3 @@
+create table invitations(id uuid primary key default gen_random_uuid(),family_id uuid references families not null,creator uuid references users not null,digest text unique not null,expires timestamptz default now()+interval '24 hours', revoked boolean default false,unique(family_id,id));
+create table join_requests(id uuid primary key default gen_random_uuid(),family_id uuid not null, invite uuid not null,uid uuid references users not null,status text default 'pending',foreign key(family_id,invite) references invitations(family_id,id));
+create unique index one_application on join_requests(family_id,uid) where status='pending';

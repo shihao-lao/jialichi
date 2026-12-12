@@ -53,4 +53,28 @@ test('PostgreSQL 家庭接口', { skip: !process.env.TEST_DB }, async (t) => {
   assert.equal((await call(a, f)).role, 'admin')
   await call(b, f, 'GET', {}, 403)
   assert.deepEqual((await call(b, '/me')).homes, [])
+  const other = await call(b, '/families', 'POST', { name: '乙' })
+  const invite = await call(a, f + '/invites', 'POST')
+  const apply = () =>
+    call(b, '/join-requests', 'POST', { token: invite.token, apply: true })
+  await apply()
+  await apply()
+  await call(b, f, 'GET', {}, 403)
+  const pending = (await call(a, f + '/members')).pending
+  assert.equal(pending.length, 1)
+  await call(a, f + '/join-requests/' + pending[0].id, 'PATCH', {
+    approve: true
+  })
+  assert.equal((await call(b, f)).role, 'member')
+  assert.equal((await call(b, '/families/' + other.id)).role, 'admin')
+  await call(b, f + '/invites', 'POST', {}, 403)
+  const uid = (await call(b, '/me')).uid
+  await call(a, f + '/members/' + uid, 'PATCH', { role: 'chef' })
+  const rev = await call(b, f + '/invites', 'POST')
+  await call(a, f + '/members/' + uid, 'PATCH', { role: 'member' })
+  await call(b, '/join-requests', 'POST', { token: rev.token }, 404)
+  await call(a, f + '/invites/' + invite.id, 'DELETE')
+  await call(b, '/join-requests', 'POST', { token: invite.token }, 404)
+  await call(a, f + '/members/' + uid, 'PATCH', { role: 'remove' })
+  await call(b, f, 'GET', {}, 403)
 })
