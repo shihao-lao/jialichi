@@ -19,6 +19,8 @@ function aggregate({ orders, status, chosen }) {
         list.push(row)
       }
       row.names.push(order.name)
+      row.peopleCount = row.names.length
+      row.namesText = row.names.join('、')
     }
   }
   return list

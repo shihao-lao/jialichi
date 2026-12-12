@@ -35,7 +35,14 @@ module.exports = () => ({
     const date = day(),
       id = date + s.slots[s.slot]
     const m = h.meals[id] || { orders: [], status: 0, chosen: [] }
-    const list = aggregate(m)
+    const orders =
+      s.who === 2 ? m.orders : m.orders.filter((o) => o.uid === 'demo-' + s.who)
+    const list = aggregate({ ...m, orders })
+    const final = m.status
+      ? aggregate(m)
+          .filter((row) => row.selected)
+          .map(({ id, name }) => ({ id, name }))
+      : []
     const mine = m.orders.find((o) => o.uid === 'demo-' + s.who)
     const dishes = h.dishes.map((d) => ({
       ...d,
@@ -50,6 +57,7 @@ module.exports = () => ({
         ...w,
         live: dishes.some((d) => d.id === w.dishId && d.live)
       }))
+    const picked = dishes.filter((d) => d.picked && d.live)
     this.h = h
     this.mid = id
     this.m = m
@@ -65,12 +73,18 @@ module.exports = () => ({
       dishes,
       menu,
       list,
-      orders: m.orders,
+      orders,
+      final,
       status: m.status,
       phase: ['点单中', '准备中', '开饭啦'][m.status],
       mine: !!mine,
-      picked: dishes.filter((d) => d.picked && d.live),
-      notes: m.orders.filter((o) => o.note)
+      picked,
+      pickedCount: picked.length,
+      menuCount: menu.length,
+      dishCount: dishes.length,
+      wishCount: wishes.length,
+      orderCount: orders.length,
+      notes: orders.filter((o) => o.note)
     })
   },
   save(patch = {}) {

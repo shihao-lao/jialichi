@@ -70,6 +70,7 @@ async function sync(p, slot = p.data.slot, force = false) {
     orderVersion: meal.orderVersion,
     mine: !!mine,
     orders: meal.orders,
+    orderCount: meal.orders.length,
     notes: meal.orders.filter((o) => o.note),
     mealId: meal.id,
     stamp,

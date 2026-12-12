@@ -262,8 +262,9 @@ input {
 <div wx:if="{{picked.length}}" class="bar row"><div>已选 {{picked.length}} 道菜</div><div class="btn" bindtap="tap" data-a="open" data-v="cart">查看并提交 →</div></div>
 </block>
 <block wx:if="{{tab===1}}">
-<div class="heading">今日{{slots[slot]}} · {{orders.length}} 人点单</div>
-<div wx:if="{{!orders.length}}" class="empty">还没人点菜，先选几道吧<div class="btn" bindtap="tap" data-a="tab" data-v="0">去点菜</div></div>
+<div class="heading">今日{{slots[slot]}} {{!chef?'· 我的点单':'· '+orderCount+' 人点单'}}</div>
+<div wx:if="{{status}}" class="hint">本餐菜单<div wx:for="{{final}}" wx:key="id">{{item.name}}</div></div>
+<div wx:if="{{!orders.length&&!status}}" class="empty">还没人点菜，先选几道吧<div class="btn" bindtap="tap" data-a="tab" data-v="0">去点菜</div></div>
 <div wx:if="{{chef&&!status&&orders.length}}" class="hint">点击菜品选择要做的菜，确认后截止点单</div>
 <div wx:for="{{list}}" wx:key="id" class="card row" bindtap="tap" data-a="choose" data-v="{{item.id}}"><div><div class="name">{{item.name}}</div><div class="muted">{{item.names}} · {{item.names.length}} 人想吃</div></div><div class="green">{{item.selected?(status?'已采纳':chef?'✓ 做这道':'待确认'):'这次不做'}}</div></div>
 <div wx:for="{{notes}}" wx:key="name" class="hint">{{item.name}} 留言　{{item.note}}</div>
@@ -450,6 +451,8 @@ function aggregate({ orders, status, chosen }) {
         list.push(row)
       }
       row.names.push(order.name)
+      row.peopleCount = row.names.length
+      row.namesText = row.names.join('、')
     }
   }
   return list
@@ -500,7 +503,14 @@ module.exports = () => ({
     const date = day(),
       id = date + s.slots[s.slot]
     const m = h.meals[id] || { orders: [], status: 0, chosen: [] }
-    const list = aggregate(m)
+    const orders =
+      s.who === 2 ? m.orders : m.orders.filter((o) => o.uid === 'demo-' + s.who)
+    const list = aggregate({ ...m, orders })
+    const final = m.status
+      ? aggregate(m)
+          .filter((row) => row.selected)
+          .map(({ id, name }) => ({ id, name }))
+      : []
     const mine = m.orders.find((o) => o.uid === 'demo-' + s.who)
     const dishes = h.dishes.map((d) => ({
       ...d,
@@ -515,6 +525,7 @@ module.exports = () => ({
         ...w,
         live: dishes.some((d) => d.id === w.dishId && d.live)
       }))
+    const picked = dishes.filter((d) => d.picked && d.live)
     this.h = h
     this.mid = id
     this.m = m
@@ -530,12 +541,18 @@ module.exports = () => ({
       dishes,
       menu,
       list,
-      orders: m.orders,
+      orders,
+      final,
       status: m.status,
       phase: ['点单中', '准备中', '开饭啦'][m.status],
       mine: !!mine,
-      picked: dishes.filter((d) => d.picked && d.live),
-      notes: m.orders.filter((o) => o.note)
+      picked,
+      pickedCount: picked.length,
+      menuCount: menu.length,
+      dishCount: dishes.length,
+      wishCount: wishes.length,
+      orderCount: orders.length,
+      notes: orders.filter((o) => o.note)
     })
   },
   save(patch = {}) {

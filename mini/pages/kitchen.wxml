@@ -5,10 +5,10 @@
 <view wx:if="{{!chef}}" class="empty">只有大厨能上传菜品。家人可以在点菜页提意向。<view class="btn" bindtap="tap" data-a="tab" data-v="3">去切换身份</view></view>
 <block wx:if="{{chef}}">
 <view class="btn" bindtap="tap" data-a="edit" data-v="0">＋ 上传菜品</view>
-<view wx:if="{{wishes.length}}" class="heading">家人的意向 · {{wishes.length}}</view>
+<view wx:if="{{wishCount}}" class="heading">家人的意向 · {{wishCount}}</view>
 <view wx:for="{{wishes}}" wx:key="id" class="card"><view class="name">{{item.author}} 想吃 {{item.name}}</view><view class="muted">{{item.note}}</view>
 <view class="row line"><view bindtap="tap" data-a="decline" data-v="{{item.id}}">暂不安排</view><view class="green" bindtap="tap" data-a="adopt" data-v="{{item.id}}">采纳并编辑 ›</view></view></view>
-<view class="heading">家庭菜单 · {{dishes.length}}</view>
+<view class="heading">家庭菜单 · {{dishCount}}</view>
 <view wx:for="{{dishes}}" wx:key="id" class="card row"><image class="small" mode="aspectFill" src="{{item.img||'/assets/pot.svg'}}"/><view class="grow" bindtap="tap" data-a="edit" data-v="{{item.id}}">{{item.name}}<view class="muted">编辑 ›</view></view><view class="pill" bindtap="tap" data-a="live" data-v="{{item.id}}">{{item.live?'下架':'上架'}}</view></view>
 </block></block>
 <include src="../components/footer.wxml"/></view>

@@ -8,11 +8,16 @@ function render(page, patch = {}) {
     kind: categories[d.c],
     picked: cart.includes(d.id)
   }))
+  const menu = all.filter((d) => d.live && (!cat || cat === d.c))
+  const picked = all.filter((d) => d.live && d.picked)
   page.setData({
     ...patch,
     categories,
-    menu: all.filter((d) => d.live && (!cat || cat === d.c)),
-    picked: all.filter((d) => d.live && d.picked)
+    menu,
+    picked,
+    menuCount: menu.length,
+    pickedCount: picked.length,
+    dishCount: dishes.length
   })
 }
 async function fetchDishes(page) {

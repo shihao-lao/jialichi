@@ -2,7 +2,8 @@ const { api } = require('./api')
 async function refreshWishes(p) {
   const base = p.base
   const wishes = await api(base + '/wishes')
-  if (!p.closed && p.base === base) p.setData({ wishes })
+  if (!p.closed && p.base === base)
+    p.setData({ wishes, wishCount: wishes.length })
 }
 async function wishAction(page, a, v) {
   const s = page.data

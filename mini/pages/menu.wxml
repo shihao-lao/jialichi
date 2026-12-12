@@ -11,8 +11,8 @@
 <view class="grow"><view class="name">{{item.name}}</view><view class="muted">{{item.desc||'家常好味道'}}</view><view class="tag">{{item.kind}}　{{item.time?item.time+' 分钟':''}}</view></view>
 <view wx:if="{{!status}}" bindtap="tap" data-a="pick" data-v="{{item.id}}" class="plus {{item.picked?'yes':''}}">{{item.picked?'✓':'＋'}}</view>
 </view>
-<view wx:if="{{!menu.length}}" class="empty">{{cat?'这个分类还没有菜':chef?'菜单还空着，先上传你的拿手菜吧':'大厨还没上架菜品，可以先提个意向'}}
+<view wx:if="{{!menuCount}}" class="empty">{{cat?'这个分类还没有菜':chef?'菜单还空着，先上传你的拿手菜吧':'大厨还没上架菜品，可以先提个意向'}}
 <view wx:if="{{chef}}" class="btn" bindtap="tap" data-a="tab" data-v="2">去厨房上传菜品</view></view>
-<view wx:if="{{picked.length}}" class="bar row"><view>已选 {{picked.length}} 道菜</view><view class="btn" bindtap="tap" data-a="open" data-v="cart">查看并提交 →</view></view>
+<view wx:if="{{pickedCount}}" class="bar row"><view>已选 {{pickedCount}} 道菜</view><view class="btn" bindtap="tap" data-a="open" data-v="cart">查看并提交 →</view></view>
 </block>
 <include src="../components/footer.wxml"/></view>
