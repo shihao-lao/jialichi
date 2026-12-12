@@ -95,6 +95,14 @@ export async function dishes({ c, fid, path, role, method, b }: Context) {
         fields
       )
   check(r.rowCount, 409, '菜品已变化，请刷新')
+  if (b.wishId) {
+    check(!id && b.live === true)
+    const updated = await c.query(
+      "update wishes set state='published',dish_id=$3 where family_id=$1 and id=$2 and state='pending'",
+      [fid, b.wishId, r.rows[0].id]
+    )
+    check(updated.rowCount, 409, '意向已被处理，请刷新')
+  }
   if (id)
     await c.query(
       "update meals set version=version+1 where family_id=$1 and status='OPEN' and meal_date=(now() at time zone 'Asia/Shanghai')::date",

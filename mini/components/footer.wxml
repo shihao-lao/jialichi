@@ -9,11 +9,15 @@
 <block wx:if="{{modal==='families'}}"><view class="heading">切换家庭</view>
 <view wx:for="{{homes}}" wx:key="*this" class="line" bindtap="tap" data-a="home" data-v="{{index}}">{{item}} {{active===index?'✓':''}}</view>
 <input placeholder="输入新家庭名称" maxlength="12" data-k="newHome" bindinput="input"/><view class="btn" bindtap="tap" data-a="create" data-v="0">创建家庭</view></block>
+<block wx:if="{{modal==='wish'}}"><view class="heading">想吃什么？</view><view class="muted">意向只发给大厨。等大厨上架后，再到菜单里点菜。</view>
+<input placeholder="想吃的菜名" maxlength="16" data-k="wishName" value="{{wishName}}" bindinput="input"/>
+<input placeholder="口味或做法（可选）" maxlength="80" data-k="wishNote" value="{{wishNote}}" bindinput="input"/>
+<view class="btn" bindtap="tap" data-a="sendWish" data-v="0">发给大厨</view></block>
 <block wx:if="{{modal==='dish'}}"><view class="heading">{{form.id?'编辑':'添加'}}菜品</view>
 <view class="row" bindtap="tap" data-a="photo" data-v="0"><image class="pic" mode="aspectFill" src="{{form.img||'/assets/pot.svg'}}"/>选择菜品图片 ›</view>
 <view wx:if="{{online&&form.img}}" bindtap="tap" data-a="clear">移除图片</view><input placeholder="菜名（必填）" maxlength="16" value="{{form.name}}" data-k="form.name" bindinput="input"/>
 <view class="row"><block wx:for="{{categories}}" wx:key="*this"><view wx:if="{{index}}" class="pill {{form.c===index?'on':''}}" bindtap="tap" data-a="kind" data-v="{{index}}">{{item}}</view></block></view>
 <input placeholder="口味介绍" maxlength="30" value="{{form.desc}}" data-k="form.desc" bindinput="input"/>
 <input placeholder="制作时间（分钟）" type="number" value="{{form.time}}" data-k="form.time" bindinput="input"/>
-<view class="btn" bindtap="tap" data-a="store" data-v="0">保存菜品</view></block>
+<view class="btn" bindtap="tap" data-a="store" data-v="0">{{form.id?'保存修改':'保存并上架'}}</view></block>
 </view></block>

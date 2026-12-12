@@ -2,6 +2,7 @@ const { api } = require('../services/api')
 const { members } = require('../services/members')
 const { fetchDishes, action } = require('../services/dishes')
 const meals = require('../services/meals')
+const { refreshWishes, wishAction } = require('../services/wishes')
 const pages = ['menu', 'table', 'kitchen', 'family']
 const go = (n) => wx.redirectTo({ url: '/pages/' + pages[n] })
 module.exports = (tab) => ({
@@ -15,6 +16,7 @@ module.exports = (tab) => ({
     tabs: ['点菜', '餐桌', '厨房', '家庭'],
     modal: '',
     newHome: '',
+    wishes: [],
     menu: [],
     orders: [],
     dishes: [],
@@ -115,7 +117,10 @@ module.exports = (tab) => ({
       error: '',
       modal: ''
     })
-    if (h && (tab === 0 || tab === 2)) await fetchDishes(this)
+    if (h && (tab === 0 || tab === 2)) {
+      await fetchDishes(this)
+      await refreshWishes(this)
+    }
     if (h && tab < 2)
       await meals.sync(
         this,
@@ -145,6 +150,8 @@ module.exports = (tab) => ({
         ].includes(a)
       )
         return meals.handle(this, a, v)
+      if (['suggest', 'sendWish', 'adopt', 'decline'].includes(a))
+        return wishAction(this, a, v)
       if (a === 'logout') {
         await api('/sessions', 'DELETE')
         wx.removeStorageSync('session')

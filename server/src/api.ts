@@ -1,4 +1,5 @@
 import { meals } from './meals'
+import { wishes } from './wishes'
 import { dishes } from './dishes'
 import { family } from './family'
 import { createServer } from 'node:http'
@@ -56,6 +57,8 @@ async function route(ctx: Context) {
   if (fid && path === '' && method === 'GET') return { id: fid, role: ctx.role }
   const meal = await meals(ctx)
   if (meal) return meal
+  const wish = await wishes(ctx)
+  if (wish) return wish
   const menu = await dishes(ctx)
   if (menu) return menu
   const familyResult = await family(ctx)

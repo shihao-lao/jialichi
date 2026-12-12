@@ -1,3 +1,4 @@
+const { refreshWishes } = require('./wishes')
 const { api } = require('./api')
 const categories = ['全部', '荤菜', '素菜', '汤羹', '主食']
 function render(page, patch = {}) {
@@ -82,9 +83,10 @@ async function save(page, form) {
   await api(
     page.base + '/dishes' + (id ? '/' + id : ''),
     id ? 'PATCH' : 'POST',
-    { name, c, desc, time, asset, live, version }
+    { name, c, desc, time, asset, live, version, wishId: form.wishId }
   )
   page.setData({ modal: '', error: '' })
   await fetchDishes(page)
+  await refreshWishes(page)
 }
 module.exports = { fetchDishes, action, render }

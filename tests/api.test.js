@@ -85,7 +85,35 @@ test('PostgreSQL 家庭接口', { skip: !process.env.TEST_DB }, async (t) => {
   ).id
   const dish = { name: '红烧肉', c: 1, asset, live: true }
   await call(b, f + '/dishes', 'POST', dish, 403)
-  const meat = await call(a, f + '/dishes', 'POST', dish)
+  const wish = await call(b, f + '/wishes', 'POST', {
+    name: dish.name,
+    note: '少糖',
+    state: 'published'
+  })
+  assert.equal((await call(b, f + '/dishes')).length, 0)
+  assert.equal((await call(a, f + '/wishes'))[0].state, 'pending')
+  await call(b, f + '/wishes/' + wish.id + '/decline', 'POST', {}, 403)
+  await call(b, f + '/wishes', 'POST', { name: dish.name }, 409)
+  await call(
+    b,
+    '/families/' + other.id + '/dishes',
+    'POST',
+    { ...dish, asset: null, wishId: wish.id },
+    409
+  )
+  assert.equal((await call(b, '/families/' + other.id + '/dishes')).length, 0)
+  const meat = await call(a, f + '/dishes', 'POST', {
+    ...dish,
+    wishId: wish.id
+  })
+  await call(a, f + '/dishes', 'POST', { ...dish, wishId: wish.id }, 409)
+  assert.equal((await call(b, f + '/wishes'))[0].state, 'published')
+  const suggestion = await call(b, f + '/wishes', 'POST', { name: '蒸蛋' })
+  await call(a, f + '/wishes/' + suggestion.id + '/decline', 'POST')
+  assert.equal(
+    (await call(b, f + '/wishes')).find((x) => x.id === suggestion.id).state,
+    'declined'
+  )
   assert.equal((await call(b, f + '/dishes')).length, 1)
   assert.ok((await call(b, f + '/assets/' + asset)).image)
   await call(b, '/families/' + other.id + '/assets/' + asset, 'GET', {}, 404)

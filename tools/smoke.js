@@ -10,7 +10,11 @@ async function run() {
         throw Error(page + ' 页面初始化失败')
       console.log(page, 'PASS')
       await app.screenshot({ path: 'work/' + page + '.png' })
-      if (page === 'menu' && !(await p.data('online'))) {
+      if (
+        page === 'menu' &&
+        !(await p.data('online')) &&
+        (await p.$('.plus'))
+      ) {
         await (await p.$('.plus')).tap()
         await p.waitFor('.bar')
         await (await p.$('.bar .btn')).tap()

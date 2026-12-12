@@ -82,7 +82,15 @@ function Page(p) {
     }
     if (
       !Object.keys(patch).every((k) =>
-        ['note', 'newHome', 'form.name', 'form.desc', 'form.time'].includes(k)
+        [
+          'wishName',
+          'wishNote',
+          'note',
+          'newHome',
+          'form.name',
+          'form.desc',
+          'form.time'
+        ].includes(k)
       )
     )
       render()

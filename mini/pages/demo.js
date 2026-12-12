@@ -15,7 +15,7 @@ module.exports = () => ({
     tab: 0,
     cat: 0,
     slot: 2,
-    who: 0,
+    who: 2,
     modal: '',
     cart: [],
     note: '',
@@ -43,12 +43,20 @@ module.exports = () => ({
       picked: s.cart.includes(d.id)
     }))
     const menu = dishes.filter((d) => d.live && (!s.cat || d.c === s.cat))
+    if (!h.wishes) h.wishes = []
+    const wishes = h.wishes
+      .filter((w) => (s.who === 2 ? w.state === 'pending' : w.uid === s.who))
+      .map((w) => ({
+        ...w,
+        live: dishes.some((d) => d.id === w.dishId && d.live)
+      }))
     this.h = h
     this.mid = id
     this.m = m
     this.setData({
       ...patch,
       ready: true,
+      wishes,
       date,
       home: h.name,
       homes: this.db.homes.map((x) => x.name),
@@ -91,13 +99,61 @@ module.exports = () => ({
       return this.tip('已更新为今天的菜单')
     }
     if (
-      ['edit', 'store', 'live', 'choose', 'confirm', 'done', 'photo'].includes(
-        a
-      ) &&
+      [
+        'adopt',
+        'decline',
+        'edit',
+        'store',
+        'live',
+        'choose',
+        'confirm',
+        'done',
+        'photo'
+      ].includes(a) &&
       !s.chef
     )
       return this.tip('请先在家庭页切换为大厨')
     switch (a) {
+      case 'suggest':
+        return this.setData({ modal: 'wish', wishName: '', wishNote: '' })
+      case 'sendWish': {
+        const name = s.wishName.trim()
+        if (!name) return this.tip('请填写想吃的菜名')
+        if (s.dishes.some((x) => x.live && x.name === name))
+          return this.tip('这道菜已上架，可以直接点菜')
+        if (s.wishes.some((w) => w.name === name && w.state === 'pending'))
+          return this.tip('已提过这道菜')
+        this.h.wishes.unshift({
+          id: Date.now(),
+          uid: s.who,
+          author: s.people[s.who],
+          name,
+          note: s.wishNote.trim(),
+          state: 'pending'
+        })
+        return this.save()
+      }
+      case 'decline':
+      case 'adopt': {
+        const w = this.h.wishes.find((x) => x.id === n && x.state === 'pending')
+        if (!w) return
+        if (a === 'decline') {
+          w.state = 'declined'
+          return this.save()
+        }
+        return this.setData({
+          modal: 'dish',
+          form: {
+            wishId: n,
+            name: w.name,
+            desc: '',
+            c: 1,
+            time: '',
+            live: true,
+            img: ''
+          }
+        })
+      }
       case 'tab':
         return this.refresh({ tab: n, modal: '' })
       case 'cat':
@@ -194,7 +250,19 @@ module.exports = () => ({
           return this.tip('请输入1到999分钟')
         if (d.id)
           this.h.dishes = this.h.dishes.map((x) => (x.id === d.id ? d : x))
-        else this.h.dishes.unshift({ ...d, id: Date.now() })
+        else {
+          d.id = Date.now()
+          if (d.wishId) {
+            const w = this.h.wishes.find(
+              (x) => x.id === d.wishId && x.state === 'pending'
+            )
+            if (!w) return this.tip('意向已被处理')
+            w.state = 'published'
+            w.dishId = d.id
+            delete d.wishId
+          }
+          this.h.dishes.unshift(d)
+        }
         return this.save({ cat: 0 })
       }
     }
