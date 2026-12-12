@@ -1,13 +1,22 @@
 const auto = require('miniprogram-automator')
 async function run() {
-  const app = await auto.connect({ wsEndpoint: 'ws://127.0.0.1:19426' })
+  const app = await auto.connect({ wsEndpoint: 'ws://127.0.0.1:19427' })
   try {
-    console.log(await app.evaluate(() => wx.getSystemInfoSync().SDKVersion))
+    console.log((await app.systemInfo()).SDKVersion)
     for (const page of ['menu', 'table', 'kitchen', 'family']) {
       const p = await app.reLaunch('/pages/' + page)
       await p.waitFor(500)
-      console.log(page, await p.data('ready'), !!(await p.$('.top')))
+      if (!(await p.data('ready')) || !(await p.$('.top')))
+        throw Error(page + ' 页面初始化失败')
+      console.log(page, 'PASS')
       await app.screenshot({ path: 'work/' + page + '.png' })
+      if (page === 'menu' && !(await p.data('online'))) {
+        await (await p.$('.plus')).tap()
+        await p.waitFor('.bar')
+        await (await p.$('.bar .btn')).tap()
+        await p.waitFor('.sheet')
+        await app.screenshot({ path: 'work/cart.png' })
+      }
     }
   } finally {
     app.disconnect()

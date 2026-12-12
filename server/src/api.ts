@@ -23,6 +23,10 @@ async function wechat(code: string) {
 }
 async function route(ctx: Context) {
   const { c, uid, fid, method, path, b } = ctx
+  if (method === 'DELETE' && path === '/v1/sessions') {
+    await c.query('delete from sessions where uid=$1', [uid])
+    return { ok: true }
+  }
   if (method === 'GET' && path === '/v1/me') {
     const homes = (
       await c.query(
@@ -64,7 +68,10 @@ export function createApi(identity = wechat) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8')
     res.setHeader('Cache-Control', 'no-store')
     try {
-      const method = req.method!,
+      const method =
+          req.method === 'POST' && req.headers['x-jlc-action'] === 'update'
+            ? 'PATCH'
+            : req.method!,
         url = req.url!
       let raw = ''
       req.setEncoding('utf8')

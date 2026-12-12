@@ -1,7 +1,12 @@
 {
-  "miniprogramRoot":"mini/",
-  "projectname":"jialichi",
-  "appid":"touristappid",
-  "compileType":"miniprogram",
-  "setting":{"es6":true,"postcss":true,"minified":true}
+	"miniprogramRoot": "mini/",
+	"projectname": "jialichi",
+	"appid": "touristappid",
+	"compileType": "miniprogram",
+	"setting": {
+		"es6": true,
+		"postcss": true,
+		"minified": true,
+		"minifyWXML": true
+	}
 }

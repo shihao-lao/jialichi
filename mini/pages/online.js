@@ -80,7 +80,7 @@ module.exports = (tab) => ({
       homes.find((x) => x.id === wx.getStorageSync('active')) || homes[0]
     const chef = !!h && h.role !== 'member'
     if ((!h || (!chef && tab === 2)) && tab !== 3) return go(3)
-    if (this.fid && this.fid !== h?.id) {
+    if (this.fid && this.fid !== (h && h.id)) {
       getApp().drafts = {}
       this.setData({
         menu: [],
@@ -145,6 +145,15 @@ module.exports = (tab) => ({
         ].includes(a)
       )
         return meals.handle(this, a, v)
+      if (a === 'logout') {
+        await api('/sessions', 'DELETE')
+        wx.removeStorageSync('session')
+        wx.removeStorageSync('active')
+        getApp().drafts = {}
+        getApp().slot = undefined
+        this.setData({ ready: false, error: '已退出登录，点击重新登录' })
+        return
+      }
       if (a === 'tab') return go(Number(v))
       if (a === 'open') return this.setData({ modal: v, newHome: '' })
       if (a === 'retry') return this.load()

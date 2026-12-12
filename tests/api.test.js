@@ -68,6 +68,12 @@ test('PostgreSQL 家庭接口', { skip: !process.env.TEST_DB }, async (t) => {
   assert.equal((await call(b, f)).role, 'member')
   assert.equal((await call(b, '/families/' + other.id)).role, 'admin')
   await call(b, f + '/invites', 'POST', {}, 403)
+  const expired = await call(a, f + '/invites', 'POST')
+  await pool.query(
+    "update invitations set expires=now()-interval '1 hour' where id=$1",
+    [expired.id]
+  )
+  await call(b, '/join-requests', 'POST', { token: expired.token }, 404)
   const uid = (await call(b, '/me')).uid
   const pic = await require('sharp')({
     create: { width: 8, height: 8, channels: 3, background: 'red' }
@@ -157,6 +163,46 @@ test('PostgreSQL 家庭接口', { skip: !process.env.TEST_DB }, async (t) => {
   await call(b, '/join-requests', 'POST', { token: rev.token }, 404)
   await call(a, f + '/invites/' + invite.id, 'DELETE')
   await call(b, '/join-requests', 'POST', { token: invite.token }, 404)
+  const settings = { active: home.id, session: b },
+    app = {}
+  global.getApp = () => app
+  global.wx = {
+    getStorageSync: (k) => settings[k],
+    request: async (options) => {
+      const response = await fetch(
+        'http://127.0.0.1:' + server.address().port + options.url,
+        {
+          method: options.method,
+          headers: options.header,
+          body:
+            options.method === 'GET' ? undefined : JSON.stringify(options.data)
+        }
+      )
+      options.success({
+        statusCode: response.status,
+        data: await response.json()
+      })
+    },
+    redirectTo: ({ url }) => {
+      app.redirect = url
+    }
+  }
+  const online = require('../mini/pages/online')
+  const page = online(0)
+  page.query = {}
+  page.setData = (patch) => Object.assign(page.data, patch)
+  await page.load()
+  assert.equal(page.data.phase, '开饭啦')
+  assert.equal(page.data.final[0].name, '红烧肉')
+  const client = require('../mini/services/meals')
+  await client.handle(page, 'slot', 0)
+  await client.handle(page, 'pick', meat.id)
+  await client.handle(page, 'submit')
+  assert.equal(app.redirect, '/pages/table')
+  assert.equal((await view(a, 0)).orders.length, 1)
   await call(a, f + '/members/' + uid, 'PATCH', { role: 'remove' })
-  await call(b, f, 'GET', {}, 403)
+  assert.equal((await view(a, 0)).orders.length, 0)
+  await assert.rejects(() => client.sync(page), /家庭权限/)
+  await call(b, '/sessions', 'DELETE')
+  await call(b, '/me', 'GET', {}, 401)
 })

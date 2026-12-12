@@ -4,10 +4,11 @@ function send(path, method, data, id) {
   return new Promise((resolve, reject) =>
     wx.request({
       url: baseUrl + '/v1' + path,
-      method,
+      method: method === 'PATCH' ? 'POST' : method,
       data,
       timeout: 10000,
       header: {
+        'X-Jlc-Action': method === 'PATCH' ? 'update' : 'default',
         Authorization: 'Bearer ' + (wx.getStorageSync('session') || ''),
         'X-Request-Id': id
       },

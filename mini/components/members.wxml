@@ -1,4 +1,6 @@
 <block wx:if="{{online}}">
+<view class="hint">隐私说明 · 微信身份用于登录，昵称用于家庭内区分成员。菜品和照片限家庭成员查看，点单留言仅本人及本家厨师可见。退出家庭不会删除已确认的菜单。请勿上传敏感照片。</view>
+<view class="line row"><view bindtap="tap" data-a="logout">退出登录并清除本机缓存</view><button size="mini" open-type="feedback">反馈</button></view>
 <view class="card row"><input placeholder="设置我的昵称" data-k="nickname" maxlength="16" bindinput="input"/><view bindtap="tap" data-a="nickname">保存</view></view>
 <view wx:if="{{invite}}" class="hint">邀请加入「{{invite.name}}」
 <view wx:if="{{invite.state==='new'}}" class="btn" bindtap="tap" data-a="apply">申请加入</view>
