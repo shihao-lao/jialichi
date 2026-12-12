@@ -1,5 +1,6 @@
 const { api } = require('../services/api')
 const { members } = require('../services/members')
+const { fetchDishes, action } = require('../services/dishes')
 const pages = ['menu', 'table', 'kitchen', 'family']
 const go = (n) => wx.redirectTo({ url: '/pages/' + pages[n] })
 module.exports = (tab) => ({
@@ -32,6 +33,9 @@ module.exports = (tab) => ({
           path: '/pages/family?invite=' + this.data.shareToken
         }
       : { title: '家里吃', path: '/pages/menu' }
+  },
+  onPullDownRefresh() {
+    this.run(() => this.load()).finally(() => wx.stopPullDownRefresh())
   },
   onUnload() {
     this.closed = true
@@ -81,6 +85,7 @@ module.exports = (tab) => ({
       error: '',
       modal: ''
     })
+    if (h && (tab === 0 || tab === 2)) await fetchDishes(this)
     if (this.query.invite) await members(this, 'inspect')
   },
   input(e) {
@@ -102,6 +107,10 @@ module.exports = (tab) => ({
         getApp().drafts = {}
         return go(0)
       }
+      if (
+        ['edit', 'kind', 'photo', 'clear', 'store', 'live', 'cat'].includes(a)
+      )
+        return action(this, a, v)
       return members(this, a, v)
     })
   }

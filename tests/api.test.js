@@ -69,6 +69,28 @@ test('PostgreSQL 家庭接口', { skip: !process.env.TEST_DB }, async (t) => {
   assert.equal((await call(b, '/families/' + other.id)).role, 'admin')
   await call(b, f + '/invites', 'POST', {}, 403)
   const uid = (await call(b, '/me')).uid
+  const pic = await require('sharp')({
+    create: { width: 8, height: 8, channels: 3, background: 'red' }
+  })
+    .png()
+    .toBuffer()
+  const asset = (
+    await call(a, f + '/assets', 'POST', { image: pic.toString('base64') })
+  ).id
+  const dish = { name: '红烧肉', c: 1, asset, live: true }
+  await call(b, f + '/dishes', 'POST', dish, 403)
+  const meat = await call(a, f + '/dishes', 'POST', dish)
+  assert.equal((await call(b, f + '/dishes')).length, 1)
+  assert.ok((await call(b, f + '/assets/' + asset)).image)
+  await call(b, '/families/' + other.id + '/assets/' + asset, 'GET', {}, 404)
+  await call(b, '/families/' + other.id + '/dishes', 'POST', dish, 404)
+  await call(a, f + '/dishes/' + meat.id, 'PATCH', {
+    ...dish,
+    version: 1,
+    live: false
+  })
+  assert.equal((await call(b, f + '/dishes')).length, 0)
+  await call(b, f + '/assets/' + asset, 'GET', {}, 404)
   await call(a, f + '/members/' + uid, 'PATCH', { role: 'chef' })
   const rev = await call(b, f + '/invites', 'POST')
   await call(a, f + '/members/' + uid, 'PATCH', { role: 'member' })

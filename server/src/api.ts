@@ -1,3 +1,4 @@
+import { dishes } from './dishes'
 import { family } from './family'
 import { createServer } from 'node:http'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -48,6 +49,8 @@ async function route(ctx: Context) {
     return home
   }
   if (fid && path === '' && method === 'GET') return { id: fid, role: ctx.role }
+  const menu = await dishes(ctx)
+  if (menu) return menu
   const familyResult = await family(ctx)
   if (familyResult) return familyResult
   throw new Failure(404, '未找到资源')

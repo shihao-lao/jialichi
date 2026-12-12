@@ -1,0 +1,2 @@
+create table assets(family_id uuid references families,id uuid default gen_random_uuid(),image bytea not null,created timestamptz default now(),primary key(family_id,id));
+create table dishes(family_id uuid references families,id uuid default gen_random_uuid(),name text not null,c int not null,description text not null,minutes int,asset uuid,live boolean default true,version int default 1,primary key(family_id,id),foreign key(family_id,asset) references assets(family_id,id));
