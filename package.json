@@ -1,0 +1,25 @@
+{
+  "name": "jialichi",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "check": "eslint mini tests tools && prettier --check mini/**/*.js tests tools && npm test",
+    "preview": "node tools/preview.js && node tools/test.js"
+  },
+  "prettier": {
+    "singleQuote": true,
+    "semi": false,
+    "trailingComma": "none"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
+    "eslint": "^9.39.4",
+    "miniprogram-automator": "^0.13.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
+}

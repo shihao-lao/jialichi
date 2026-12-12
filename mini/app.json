@@ -1,0 +1,13 @@
+{
+  "pages": [
+    "pages/menu",
+    "pages/table",
+    "pages/kitchen",
+    "pages/family"
+  ],
+  "window": {
+    "navigationBarTitleText": "家里吃",
+    "navigationBarBackgroundColor": "#fffaf2",
+    "backgroundColor": "#fffaf2"
+  }
+}

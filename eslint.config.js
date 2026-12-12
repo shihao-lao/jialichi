@@ -1,0 +1,1 @@
+module.exports = [{files:['**/*.js'], languageOptions:{sourceType:'commonjs'},rules:{'no-unreachable':'error','no-dupe-keys':'error','no-const-assign':'error','no-unused-vars':['error',{args:'none',caughtErrors:'none',varsIgnorePattern:'^(Page|wx)$'}]}}]

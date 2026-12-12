@@ -1,0 +1,5 @@
+<view class="row top"><view bindtap="tap" data-a="open" data-v="families" class="title">{{home}} ﹀</view><view bindtap="tap" data-a="tab" data-v="3" class="user">●　{{people[who]}}　⇄</view></view>
+<block wx:if="{{tab!==2&&tab!==3}}">
+<view wx:if="{{tab===0}}" class="hero"><image class="pot" src="/assets/pot.svg"/><view class="over">家 里 吃　 /　今日菜单</view><view class="big">今天想吃点啥？</view><view>挑几道喜欢的，等开饭吧</view></view>
+<view class="row"><view class="row slots"><view wx:for="{{slots}}" wx:key="*this" bindtap="tap" data-a="slot" data-v="{{index}}" class="slot {{slot===index?'current':''}}">{{item}}</view></view><view class="green">{{phase}}</view></view>
+</block>

@@ -1,0 +1,58 @@
+<view wx:if="{{ready}}" class="app">
+<view class="row top"><view bindtap="tap" data-a="open" data-v="families" class="title">{{home}} ﹀</view><view bindtap="tap" data-a="tab" data-v="3" class="user">●　{{people[who]}}　⇄</view></view>
+<block wx:if="{{tab!==2&&tab!==3}}">
+<view wx:if="{{tab===0}}" class="hero"><image class="pot" src="/assets/pot.svg"/><view class="over">家 里 吃　 /　今日菜单</view><view class="big">今天想吃点啥？</view><view>挑几道喜欢的，等开饭吧</view></view>
+<view class="row"><view class="row slots"><view wx:for="{{slots}}" wx:key="*this" bindtap="tap" data-a="slot" data-v="{{index}}" class="slot {{slot===index?'current':''}}">{{item}}</view></view><view class="green">{{phase}}</view></view>
+</block>
+<block wx:if="{{tab===0}}">
+<view class="row cats"><view wx:for="{{categories}}" wx:key="*this" bindtap="tap" data-a="cat" data-v="{{index}}" class="pill {{cat===index?'on':''}}">{{item}}</view></view>
+<view wx:if="{{mine}}" class="hint">{{status?'已提交，去餐桌查看结果':'已点过菜，重新提交会替换本餐选择'}}</view>
+<view wx:for="{{menu}}" wx:key="id" class="row card">
+<image class="pic" mode="aspectFill" src="{{item.img||'/assets/pot.svg'}}"/>
+<view class="grow"><view class="name">{{item.name}}</view><view class="muted">{{item.desc||'家常好味道'}}</view><view class="tag">{{item.kind}}　{{item.time?item.time+' 分钟':''}}</view></view>
+<view wx:if="{{!status}}" bindtap="tap" data-a="pick" data-v="{{item.id}}" class="plus {{item.picked?'yes':''}}">{{item.picked?'✓':'＋'}}</view>
+</view>
+<view wx:if="{{!menu.length}}" class="empty">这里还没有菜品</view>
+<view wx:if="{{picked.length}}" class="bar row"><view>已选 {{picked.length}} 道菜</view><view class="btn" bindtap="tap" data-a="open" data-v="cart">查看并提交 →</view></view>
+</block>
+<block wx:if="{{tab===1}}">
+<view class="heading">今日{{slots[slot]}} · {{orders.length}} 人点单</view>
+<view wx:if="{{!orders.length}}" class="empty">还没人点菜，先选几道吧<view class="btn" bindtap="tap" data-a="tab" data-v="0">去点菜</view></view>
+<view wx:if="{{chef&&!status&&orders.length}}" class="hint">点击菜品选择要做的菜，确认后截止点单</view>
+<view wx:for="{{list}}" wx:key="id" class="card row" bindtap="tap" data-a="choose" data-v="{{item.id}}"><view><view class="name">{{item.name}}</view><view class="muted">{{item.names}} · {{item.names.length}} 人想吃</view></view><view class="green">{{item.selected?(status?'已采纳':chef?'✓ 做这道':'待确认'):'这次不做'}}</view></view>
+<view wx:for="{{notes}}" wx:key="name" class="hint">{{item.name}} 留言　{{item.note}}</view>
+<view wx:if="{{chef&&orders.length&&status!==2}}" class="btn" bindtap="tap" data-a="{{status?'done':'confirm'}}" data-v="0">{{status?'开饭啦！':'确认菜单'}}</view>
+</block>
+<block wx:if="{{tab===2}}">
+<view class="heading">我的厨房</view>
+<view wx:if="{{!chef}}" class="empty">切换为大厨，管理家庭菜单<view class="btn" bindtap="tap" data-a="tab" data-v="3">去切换身份</view></view>
+<block wx:if="{{chef}}">
+<view class="btn" bindtap="tap" data-a="edit" data-v="0">＋ 添加菜品</view>
+<view wx:for="{{dishes}}" wx:key="id" class="card row"><image class="small" mode="aspectFill" src="{{item.img||'/assets/pot.svg'}}"/><view class="grow" bindtap="tap" data-a="edit" data-v="{{item.id}}">{{item.name}}<view class="muted">编辑 ›</view></view><view class="pill" bindtap="tap" data-a="live" data-v="{{item.id}}">{{item.live?'下架':'上架'}}</view></view>
+</block></block>
+<block wx:if="{{tab===3}}">
+<view class="heading">我的家庭</view>
+<view class="card row" bindtap="tap" data-a="open" data-v="families">{{home}}<view class="green">切换家庭 ›</view></view>
+<view class="heading">切换体验身份</view>
+<view wx:for="{{people}}" wx:key="*this" class="card row" bindtap="tap" data-a="who" data-v="{{index}}">{{item}} · {{index===2?'厨师':'家人'}}<view class="green">{{who===index?'使用中':'切换'}}</view></view>
+<view class="hint">本机演示 · 切换身份可模拟多人点单。家庭和订单仅保存在此设备，暂不支持微信邀请。</view>
+</block>
+<view class="nav row"><view wx:for="{{tabs}}" wx:key="*this" class="navitem {{tab===index?'active':''}}" bindtap="tap" data-a="tab" data-v="{{index}}"><image class="icon" src="/assets/nav{{index}}.svg"/>{{item}}</view></view>
+<block wx:if="{{modal}}">
+<view class="mask" bindtap="tap" data-a="open" data-v=""></view>
+<view class="sheet"><view class="close" bindtap="tap" data-a="open" data-v="">×</view>
+<block wx:if="{{modal==='cart'}}"><view class="heading">今日{{slots[slot]}} · {{people[who]}}</view>
+<view wx:for="{{picked}}" wx:key="id" class="row line" bindtap="tap" data-a="pick" data-v="{{item.id}}">{{item.name}}<view class="muted">移除</view></view>
+<input placeholder="给大厨留言，比如少放辣" value="{{note}}" data-k="note" bindinput="input"/>
+<view wx:if="{{picked.length}}" class="btn" bindtap="tap" data-a="submit" data-v="0">{{mine?'替换本餐点单':'提交点单'}}</view></block>
+<block wx:if="{{modal==='families'}}"><view class="heading">切换家庭</view>
+<view wx:for="{{homes}}" wx:key="*this" class="line" bindtap="tap" data-a="home" data-v="{{index}}">{{item}} {{active===index?'✓':''}}</view>
+<input placeholder="输入新家庭名称" maxlength="12" data-k="newHome" bindinput="input"/><view class="btn" bindtap="tap" data-a="create" data-v="0">创建家庭</view></block>
+<block wx:if="{{modal==='dish'}}"><view class="heading">{{form.id?'编辑':'添加'}}菜品</view>
+<view class="row" bindtap="tap" data-a="photo" data-v="0"><image class="pic" mode="aspectFill" src="{{form.img||'/assets/pot.svg'}}"/>选择菜品图片 ›</view>
+<input placeholder="菜名（必填）" maxlength="16" value="{{form.name}}" data-k="form.name" bindinput="input"/>
+<view class="row"><block wx:for="{{categories}}" wx:key="*this"><view wx:if="{{index}}" class="pill {{form.c===index?'on':''}}" bindtap="tap" data-a="kind" data-v="{{index}}">{{item}}</view></block></view>
+<input placeholder="口味介绍" maxlength="30" value="{{form.desc}}" data-k="form.desc" bindinput="input"/>
+<input placeholder="制作时间（分钟）" type="number" value="{{form.time}}" data-k="form.time" bindinput="input"/>
+<view class="btn" bindtap="tap" data-a="store" data-v="0">保存菜品</view></block>
+</view></block></view>

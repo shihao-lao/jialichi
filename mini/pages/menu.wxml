@@ -1,0 +1,13 @@
+<view wx:if="{{ready}}" class="app"><include src="../components/header.wxml"/>
+<block wx:if="{{tab===0}}">
+<view class="row cats"><view wx:for="{{categories}}" wx:key="*this" bindtap="tap" data-a="cat" data-v="{{index}}" class="pill {{cat===index?'on':''}}">{{item}}</view></view>
+<view wx:if="{{mine}}" class="hint">{{status?'已提交，去餐桌查看结果':'已点过菜，重新提交会替换本餐选择'}}</view>
+<view wx:for="{{menu}}" wx:key="id" class="row card">
+<image class="pic" mode="aspectFill" src="{{item.img||'/assets/pot.svg'}}"/>
+<view class="grow"><view class="name">{{item.name}}</view><view class="muted">{{item.desc||'家常好味道'}}</view><view class="tag">{{item.kind}}　{{item.time?item.time+' 分钟':''}}</view></view>
+<view wx:if="{{!status}}" bindtap="tap" data-a="pick" data-v="{{item.id}}" class="plus {{item.picked?'yes':''}}">{{item.picked?'✓':'＋'}}</view>
+</view>
+<view wx:if="{{!menu.length}}" class="empty">这里还没有菜品</view>
+<view wx:if="{{picked.length}}" class="bar row"><view>已选 {{picked.length}} 道菜</view><view class="btn" bindtap="tap" data-a="open" data-v="cart">查看并提交 →</view></view>
+</block>
+<include src="../components/footer.wxml"/></view>

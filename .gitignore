@@ -1,0 +1,10 @@
+work/
+project.private.config.json
+node_modules/
+.env*
+!.env.example
+*.log
+*.pem
+*.key
+mini/config.local.js
+dist/
