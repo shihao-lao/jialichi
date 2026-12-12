@@ -4,7 +4,10 @@
   "scripts": {
     "test": "node --test tests/*.test.js",
     "check": "eslint mini tests tools && prettier --check mini/**/*.js tests tools && npm test",
-    "preview": "node tools/preview.js && node tools/test.js"
+    "preview": "node tools/preview.js && node tools/test.js",
+    "build": "tsc",
+    "start": "node --env-file=.env dist/main.js",
+    "integration": "tsc && node --env-file=.env --test tests/api.test.js"
   },
   "prettier": {
     "singleQuote": true,

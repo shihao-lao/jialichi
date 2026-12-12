@@ -1,6 +1,7 @@
 const demo = require('./demo')
 const names = ['menu', 'table', 'kitchen', 'family']
 module.exports = (tab) => {
+  if (require('../config').baseUrl) return require('./online')(tab)
   const p = demo()
   p.onLoad = function () {
     this.data = { ...this.data, ...getApp().shared, tab }
