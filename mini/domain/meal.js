@@ -2,6 +2,38 @@ function day(d = new Date()) {
   const cn = new Date(d.getTime() + 8 * 3600000)
   return cn.toISOString().slice(0, 10)
 }
+function calendar(selected, now = new Date()) {
+  const today = day(now)
+  const tomorrow = day(new Date(now.getTime() + 86400000))
+  const future = selected === tomorrow
+  return {
+    today,
+    tomorrow,
+    date: future ? tomorrow : today,
+    future,
+    dateLabel: future ? '明天' : '今天'
+  }
+}
+function archive(meal, who) {
+  const menu = aggregate(meal)
+    .filter((x) => x.selected)
+    .map((x) => x.name)
+    .join('、')
+  return {
+    menu,
+    round: meal.round || 1,
+    details: meal.orders
+      .filter((o) => who === 2 || o.uid === 'demo-' + who)
+      .map(
+        (o) =>
+          o.name +
+          ' · ' +
+          o.items.map((d) => d.name).join('、') +
+          (o.note ? '（' + o.note + '）' : '')
+      )
+      .join('\n')
+  }
+}
 function toggle(cart, id) {
   return cart.includes(id) ? cart.filter((i) => i !== id) : cart.concat(id)
 }
@@ -31,4 +63,12 @@ function replaceOrder(orders, order) {
 function canAdvance(status, next) {
   return (status === 0 && next === 1) || (status === 1 && next === 2)
 }
-module.exports = { day, toggle, aggregate, replaceOrder, canAdvance }
+module.exports = {
+  day,
+  calendar,
+  archive,
+  toggle,
+  aggregate,
+  replaceOrder,
+  canAdvance
+}

@@ -239,11 +239,66 @@ input {
   height: 6.133333333333334rem;
 }
 
+.day-switch {
+  margin: 2.1333333333333333rem 0;
+  padding: 1.0666666666666667rem;
+  border-radius: 3.466666666666667rem;
+  background: #f3ecdf;
+}
+.day-option {
+  padding: 2.2666666666666666rem 2.6666666666666665rem;
+  color: #705744;
+  border-radius: 2.6666666666666665rem;
+  font-weight: 600;
+}
+.day-active {
+  background: white;
+  color: #ad4019;
+  box-shadow: 0 0.4rem 1.0666666666666667rem #60350b0d;
+}
+.day-switch .muted {
+  margin-right: 1.3333333333333333rem;
+  font-size: 2.933333333333333rem;
+}
+.history-link,
+.dismiss {
+  padding: 2.1333333333333333rem 0;
+  color: #367059;
+  font-weight: 600;
+}
+.dismiss {
+  text-align: center;
+}
+.history-note {
+  white-space: pre-line;
+  line-height: 1.7;
+}
+.round-box {
+  background: #fff;
+  padding: 0 3.2rem;
+  border-radius: 3.7333333333333334rem;
+  margin-top: 3.2rem;
+}
+.round-action {
+  padding: 3.2rem 0 1.8666666666666667rem;
+}
+.round-action + .round-action {
+  border-top: 1px solid #f4eee4;
+}
+.round-action .green {
+  font-size: 5.6rem;
+}
+
 .sheet,.nav,.bar,.mask{margin:auto;max-width:430px;box-sizing:border-box}.bar{max-width:394px}.pot{object-fit:contain}
 </style><template id="tpl"><div wx:if="{{ready}}" class="app">
 <div class="row top"><div bindtap="tap" data-a="open" data-v="families" class="title">{{home}} ﹀</div><div bindtap="tap" data-a="tab" data-v="3" class="user">●　{{people[who]}}　⇄</div></div>
 <block wx:if="{{tab!==2&&tab!==3}}">
-<div wx:if="{{tab===0}}" class="hero"><img class="pot" src="/assets/pot.svg"/><div class="over">家 里 吃　 /　今日菜单</div><div class="big">今天想吃点啥？</div><div>挑几道喜欢的，等开饭吧</div></div>
+<div wx:if="{{tab===0}}" class="hero"><img class="pot" src="/assets/pot.svg"/><div class="over">家 里 吃　 /　{{dateLabel}}菜单</div><div class="big">{{dateLabel}}想吃点啥？</div><div>挑几道喜欢的，等开饭吧</div></div>
+<div class="row day-switch">
+<div class="day-option {{future?'':'day-active'}}" bindtap="tap" data-a="date" data-v="{{today}}">今天</div>
+<div class="day-option {{future?'day-active':''}}" bindtap="tap" data-a="date" data-v="{{tomorrow}}">明天预约</div>
+<div class="muted">{{date}} · 第{{round}}轮</div>
+</div>
 <div class="row"><div class="row slots"><div wx:for="{{slots}}" wx:key="*this" bindtap="tap" data-a="slot" data-v="{{index}}" class="slot {{slot===index?'current':''}}">{{item}}</div></div><div class="green">{{phase}}</div></div>
 </block>
 <block wx:if="{{tab===0}}">
@@ -251,7 +306,9 @@ input {
 <div wx:if="{{!chef}}" class="hint">
 <div class="row"><div>没找到想吃的菜？</div><div class="green" bindtap="tap" data-a="suggest" data-v="0">提个意向 ＋</div></div>
 <div wx:for="{{wishes}}" wx:key="id" class="line row"><div>{{item.name}}</div><div class="green">{{item.state==='pending'?'等大厨回复':item.state==='declined'?'暂不安排':item.live?'已上架，可点菜':'已下架'}}</div></div></div>
-<div wx:if="{{mine}}" class="hint">{{status?'已提交，去餐桌查看结果':'已点过菜，重新提交会替换本餐选择'}}</div>
+<div wx:if="{{status}}" class="hint row" bindtap="tap" data-a="tab" data-v="1">
+<div>{{chef?(status===2?'已开饭，可重新开放或开新一轮':'已确认，可重新开放点单'):'本轮已截止，可查看菜单'}}</div><div class="green">去餐桌 ›</div></div>
+<div wx:if="{{mine&&!status}}" class="hint">已点过菜，重新提交会替换本餐选择</div>
 <div wx:for="{{menu}}" wx:key="id" class="row card">
 <img class="pic" mode="aspectFill" src="{{item.img||'/assets/pot.svg'}}"/>
 <div class="grow"><div class="name">{{item.name}}</div><div class="muted">{{item.desc||'家常好味道'}}</div><div class="tag">{{item.kind}}　{{item.time?item.time+' 分钟':''}}</div></div>
@@ -262,13 +319,19 @@ input {
 <div wx:if="{{picked.length}}" class="bar row"><div>已选 {{picked.length}} 道菜</div><div class="btn" bindtap="tap" data-a="open" data-v="cart">查看并提交 →</div></div>
 </block>
 <block wx:if="{{tab===1}}">
-<div class="heading">今日{{slots[slot]}} {{!chef?'· 我的点单':'· '+orderCount+' 人点单'}}</div>
+<div class="heading">{{dateLabel}}{{slots[slot]}} {{!chef?'· 我的点单':'· '+orderCount+' 人点单'}}</div>
+<div wx:if="{{historyCount}}" class="history-link" bindtap="tap" data-a="open" data-v="history">查看前 {{historyCount}} 轮记录 ›</div>
 <div wx:if="{{status}}" class="hint">本餐菜单<div wx:for="{{final}}" wx:key="id">{{item.name}}</div></div>
 <div wx:if="{{!orders.length&&!status}}" class="empty">还没人点菜，先选几道吧<div class="btn" bindtap="tap" data-a="tab" data-v="0">去点菜</div></div>
 <div wx:if="{{chef&&!status&&orders.length}}" class="hint">点击菜品选择要做的菜，确认后截止点单</div>
 <div wx:for="{{list}}" wx:key="id" class="card row" bindtap="tap" data-a="choose" data-v="{{item.id}}"><div><div class="name">{{item.name}}</div><div class="muted">{{item.names}} · {{item.names.length}} 人想吃</div></div><div class="green">{{item.selected?(status?'已采纳':chef?'✓ 做这道':'待确认'):'这次不做'}}</div></div>
 <div wx:for="{{notes}}" wx:key="name" class="hint">{{item.name}} 留言　{{item.note}}</div>
-<div wx:if="{{chef&&orders.length&&status!==2}}" class="btn" bindtap="tap" data-a="{{status?'done':'confirm'}}" data-v="0">{{status?'开饭啦！':'确认菜单'}}</div>
+<div wx:if="{{chef&&orders.length&&status!==2&&!(future&&status===1)}}" class="btn" bindtap="tap" data-a="{{status?'done':'confirm'}}" data-v="0">{{status?'开饭啦！':'确认菜单'}}</div>
+<div wx:if="{{future&&status===1}}" class="hint">明天的菜单已确认，到用餐当天就能开饭。</div>
+<div wx:if="{{chef&&status}}" class="round-box">
+<div class="row round-action" bindtap="tap" data-a="open" data-v="reopen"><div>重新开放点单<div class="muted">保留本轮点单，允许家人加菜或修改</div></div><div class="green">›</div></div>
+<div wx:if="{{status===2}}" class="row round-action" bindtap="tap" data-a="open" data-v="next"><div>开启新一轮<div class="muted">保存本轮记录，从空单开始</div></div><div class="green">›</div></div>
+</div>
 </block>
 <block wx:if="{{tab===2}}">
 <div class="heading">我的厨房</div>
@@ -292,7 +355,18 @@ input {
 <block wx:if="{{modal}}">
 <div class="mask" bindtap="tap" data-a="open" data-v=""></div>
 <div class="sheet"><div class="close" bindtap="tap" data-a="open" data-v="">×</div>
-<block wx:if="{{modal==='cart'}}"><div class="heading">今日{{slots[slot]}} · {{people[who]}}</div>
+<block wx:if="{{modal==='history'}}">
+<div class="heading">{{dateLabel}}{{slots[slot]}} · 历史记录</div>
+<div wx:for="{{history}}" wx:key="round" class="line"><div class="name">第{{item.round}}轮 · 已开饭</div>
+<div class="hint">{{item.menu}}</div><div class="history-note">{{item.details||'本轮未点菜'}}</div></div>
+</block>
+<block wx:if="{{chef&&(modal==='reopen'||modal==='next')}}">
+<div class="heading">{{modal==='reopen'?'重新开放点单？':'开启新一轮？'}}</div>
+<div class="green">{{dateLabel}}{{slots[slot]}} · 第{{round}}轮</div>
+<div class="hint">{{modal==='reopen'?'保留家人的点单和留言，取消这次菜单确认。加菜后，大厨需要再次确认菜单。':'本轮菜单和点单会保存在历史记录中，不能再修改。下一轮从空单开始，家庭菜品不变。'}}</div>
+<div class="btn" bindtap="tap" data-a="{{modal}}" data-v="0">{{modal==='reopen'?'确认重新开放':'开启第'+(round+1)+'轮'}}</div>
+<div class="dismiss" bindtap="tap" data-a="open" data-v="">取消</div></block>
+<block wx:if="{{modal==='cart'}}"><div class="heading">{{dateLabel}}{{slots[slot]}} · 第{{round}}轮 · {{people[who]}}</div>
 <div wx:for="{{picked}}" wx:key="id" class="row line" bindtap="tap" data-a="pick" data-v="{{item.id}}">{{item.name}}<div class="muted">移除</div></div>
 <input placeholder="给大厨留言，比如少放辣" value="{{note}}" data-k="note" bindinput="input"/>
 <div wx:if="{{picked.length}}" class="btn" bindtap="tap" data-a="submit" data-v="0">{{mine?'替换本餐点单':'提交点单'}}</div></block>
@@ -434,6 +508,38 @@ module.exports = { categories, family, load, persist }
   const cn = new Date(d.getTime() + 8 * 3600000)
   return cn.toISOString().slice(0, 10)
 }
+function calendar(selected, now = new Date()) {
+  const today = day(now)
+  const tomorrow = day(new Date(now.getTime() + 86400000))
+  const future = selected === tomorrow
+  return {
+    today,
+    tomorrow,
+    date: future ? tomorrow : today,
+    future,
+    dateLabel: future ? '明天' : '今天'
+  }
+}
+function archive(meal, who) {
+  const menu = aggregate(meal)
+    .filter((x) => x.selected)
+    .map((x) => x.name)
+    .join('、')
+  return {
+    menu,
+    round: meal.round || 1,
+    details: meal.orders
+      .filter((o) => who === 2 || o.uid === 'demo-' + who)
+      .map(
+        (o) =>
+          o.name +
+          ' · ' +
+          o.items.map((d) => d.name).join('、') +
+          (o.note ? '（' + o.note + '）' : '')
+      )
+      .join('\n')
+  }
+}
 function toggle(cart, id) {
   return cart.includes(id) ? cart.filter((i) => i !== id) : cart.concat(id)
 }
@@ -463,12 +569,22 @@ function replaceOrder(orders, order) {
 function canAdvance(status, next) {
   return (status === 0 && next === 1) || (status === 1 && next === 2)
 }
-module.exports = { day, toggle, aggregate, replaceOrder, canAdvance }
+module.exports = {
+  day,
+  calendar,
+  archive,
+  toggle,
+  aggregate,
+  replaceOrder,
+  canAdvance
+}
 
  bundle["../domain/meal"]=module.exports})({})
 ;(function(module){const { categories, family, load, persist } = require('../services/local')
 const {
   day,
+  calendar,
+  archive,
   toggle,
   aggregate,
   replaceOrder,
@@ -500,9 +616,18 @@ module.exports = () => ({
   refresh(patch = {}) {
     const s = { ...this.data, ...patch },
       h = this.db.homes[this.db.active]
-    const date = day(),
-      id = date + s.slots[s.slot]
+    const dates = calendar(s.date)
+    const id = dates.date + s.slots[s.slot]
+    if (s.date && dates.date !== s.date) {
+      Object.assign(patch, { cart: [], note: '', modal: '' })
+      Object.assign(s, patch)
+    }
     const m = h.meals[id] || { orders: [], status: 0, chosen: [] }
+    if (m.status) {
+      patch.cart = s.cart = []
+      patch.note = s.note = ''
+    }
+    const history = (m.history || []).map((old) => archive(old, s.who))
     const orders =
       s.who === 2 ? m.orders : m.orders.filter((o) => o.uid === 'demo-' + s.who)
     const list = aggregate({ ...m, orders })
@@ -512,6 +637,18 @@ module.exports = () => ({
           .map(({ id, name }) => ({ id, name }))
       : []
     const mine = m.orders.find((o) => o.uid === 'demo-' + s.who)
+    if (
+      !m.status &&
+      mine &&
+      ((!s.ready && !s.cart.length) || patch.restoreOrder)
+    ) {
+      patch.cart = s.cart = mine.items.map((x) => x.id)
+      patch.note = s.note = mine.note
+    }
+    for (const row of list) {
+      row.live = h.dishes.some((d) => d.id === row.id && d.live)
+      if (!m.status && !row.live) row.selected = false
+    }
     const dishes = h.dishes.map((d) => ({
       ...d,
       kind: categories[d.c],
@@ -533,7 +670,10 @@ module.exports = () => ({
       ...patch,
       ready: true,
       wishes,
-      date,
+      ...dates,
+      round: m.round || 1,
+      history,
+      historyCount: history.length,
       home: h.name,
       homes: this.db.homes.map((x) => x.name),
       active: this.db.active,
@@ -576,7 +716,7 @@ module.exports = () => ({
       n = Number(v),
       s = this.data
     const reset = { cart: [], note: '', cat: 0, modal: '' }
-    if (day() !== s.date) {
+    if (day() !== s.today) {
       this.refresh(reset)
       return this.tip('已更新为今天的菜单')
     }
@@ -590,6 +730,8 @@ module.exports = () => ({
         'choose',
         'confirm',
         'done',
+        'reopen',
+        'next',
         'photo'
       ].includes(a) &&
       !s.chef
@@ -640,11 +782,21 @@ module.exports = () => ({
         return this.refresh({ tab: n, modal: '' })
       case 'cat':
         return this.refresh({ cat: n })
+      case 'date':
+        if (v !== s.date && [s.today, s.tomorrow].includes(v))
+          this.refresh({ ...reset, date: v, restoreOrder: true })
+        return
       case 'slot':
-        if (n !== s.slot) this.refresh({ ...reset, slot: n })
+        if (n !== s.slot)
+          this.refresh({ ...reset, slot: n, restoreOrder: true })
         return
       case 'who':
-        return this.refresh({ ...reset, who: n, tab: n === 2 ? 1 : 0 })
+        return this.refresh({
+          ...reset,
+          restoreOrder: true,
+          who: n,
+          tab: n === 2 ? 1 : 0
+        })
       case 'open':
         return this.setData({ modal: v, newHome: '' })
       case 'home':
@@ -677,7 +829,7 @@ module.exports = () => ({
         if (s.status) return
         return this.setData({
           list: s.list.map((x) =>
-            x.id === n ? { ...x, selected: !x.selected } : x
+            x.id === n && x.live ? { ...x, selected: !x.selected } : x
           )
         })
       case 'confirm':
@@ -686,7 +838,25 @@ module.exports = () => ({
         if (!this.m.chosen.length) return this.tip('至少选一道菜')
         this.m.status = 1
         return this.save()
+      case 'reopen':
+        if (!this.m.status) return
+        this.m.status = 0
+        this.m.chosen = []
+        return this.save({ ...reset, restoreOrder: true })
+      case 'next': {
+        if (this.m.status !== 2) return
+        const { history = [], ...previous } = this.m
+        this.h.meals[this.mid] = {
+          round: s.round + 1,
+          history: [previous, ...history],
+          orders: [],
+          status: 0,
+          chosen: []
+        }
+        return this.save(reset)
+      }
       case 'done':
+        if (s.future) return this.tip('请在用餐当天开饭')
         if (canAdvance(s.status, 2)) {
           this.m.status = 2
           this.save()

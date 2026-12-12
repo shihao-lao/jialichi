@@ -125,7 +125,7 @@ export async function family(ctx: Context) {
     )
     if (target === 'remove') {
       await c.query(
-        `with removed as (update orders o set active=false,version=o.version+1 from meals m where o.family_id=$1 and o.uid=$2 and o.active and o.family_id=m.family_id and o.meal_id=m.id and m.status='OPEN' and m.meal_date=(now() at time zone 'Asia/Shanghai')::date returning o.meal_id)
+        `with removed as (update orders o set active=false,version=o.version+1 from meals m where o.family_id=$1 and o.uid=$2 and o.active and o.family_id=m.family_id and o.meal_id=m.id and m.status='OPEN' and m.meal_date>=(now() at time zone 'Asia/Shanghai')::date returning o.meal_id)
  update meals set version=version+1 where family_id=$1 and id in (select meal_id from removed)`,
         args
       )

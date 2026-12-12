@@ -1,6 +1,8 @@
 const { categories, family, load, persist } = require('../services/local')
 const {
   day,
+  calendar,
+  archive,
   toggle,
   aggregate,
   replaceOrder,
@@ -32,9 +34,18 @@ module.exports = () => ({
   refresh(patch = {}) {
     const s = { ...this.data, ...patch },
       h = this.db.homes[this.db.active]
-    const date = day(),
-      id = date + s.slots[s.slot]
+    const dates = calendar(s.date)
+    const id = dates.date + s.slots[s.slot]
+    if (s.date && dates.date !== s.date) {
+      Object.assign(patch, { cart: [], note: '', modal: '' })
+      Object.assign(s, patch)
+    }
     const m = h.meals[id] || { orders: [], status: 0, chosen: [] }
+    if (m.status) {
+      patch.cart = s.cart = []
+      patch.note = s.note = ''
+    }
+    const history = (m.history || []).map((old) => archive(old, s.who))
     const orders =
       s.who === 2 ? m.orders : m.orders.filter((o) => o.uid === 'demo-' + s.who)
     const list = aggregate({ ...m, orders })
@@ -44,6 +55,18 @@ module.exports = () => ({
           .map(({ id, name }) => ({ id, name }))
       : []
     const mine = m.orders.find((o) => o.uid === 'demo-' + s.who)
+    if (
+      !m.status &&
+      mine &&
+      ((!s.ready && !s.cart.length) || patch.restoreOrder)
+    ) {
+      patch.cart = s.cart = mine.items.map((x) => x.id)
+      patch.note = s.note = mine.note
+    }
+    for (const row of list) {
+      row.live = h.dishes.some((d) => d.id === row.id && d.live)
+      if (!m.status && !row.live) row.selected = false
+    }
     const dishes = h.dishes.map((d) => ({
       ...d,
       kind: categories[d.c],
@@ -65,7 +88,10 @@ module.exports = () => ({
       ...patch,
       ready: true,
       wishes,
-      date,
+      ...dates,
+      round: m.round || 1,
+      history,
+      historyCount: history.length,
       home: h.name,
       homes: this.db.homes.map((x) => x.name),
       active: this.db.active,
@@ -108,7 +134,7 @@ module.exports = () => ({
       n = Number(v),
       s = this.data
     const reset = { cart: [], note: '', cat: 0, modal: '' }
-    if (day() !== s.date) {
+    if (day() !== s.today) {
       this.refresh(reset)
       return this.tip('已更新为今天的菜单')
     }
@@ -122,6 +148,8 @@ module.exports = () => ({
         'choose',
         'confirm',
         'done',
+        'reopen',
+        'next',
         'photo'
       ].includes(a) &&
       !s.chef
@@ -172,11 +200,21 @@ module.exports = () => ({
         return this.refresh({ tab: n, modal: '' })
       case 'cat':
         return this.refresh({ cat: n })
+      case 'date':
+        if (v !== s.date && [s.today, s.tomorrow].includes(v))
+          this.refresh({ ...reset, date: v, restoreOrder: true })
+        return
       case 'slot':
-        if (n !== s.slot) this.refresh({ ...reset, slot: n })
+        if (n !== s.slot)
+          this.refresh({ ...reset, slot: n, restoreOrder: true })
         return
       case 'who':
-        return this.refresh({ ...reset, who: n, tab: n === 2 ? 1 : 0 })
+        return this.refresh({
+          ...reset,
+          restoreOrder: true,
+          who: n,
+          tab: n === 2 ? 1 : 0
+        })
       case 'open':
         return this.setData({ modal: v, newHome: '' })
       case 'home':
@@ -209,7 +247,7 @@ module.exports = () => ({
         if (s.status) return
         return this.setData({
           list: s.list.map((x) =>
-            x.id === n ? { ...x, selected: !x.selected } : x
+            x.id === n && x.live ? { ...x, selected: !x.selected } : x
           )
         })
       case 'confirm':
@@ -218,7 +256,25 @@ module.exports = () => ({
         if (!this.m.chosen.length) return this.tip('至少选一道菜')
         this.m.status = 1
         return this.save()
+      case 'reopen':
+        if (!this.m.status) return
+        this.m.status = 0
+        this.m.chosen = []
+        return this.save({ ...reset, restoreOrder: true })
+      case 'next': {
+        if (this.m.status !== 2) return
+        const { history = [], ...previous } = this.m
+        this.h.meals[this.mid] = {
+          round: s.round + 1,
+          history: [previous, ...history],
+          orders: [],
+          status: 0,
+          chosen: []
+        }
+        return this.save(reset)
+      }
       case 'done':
+        if (s.future) return this.tip('请在用餐当天开饭')
         if (canAdvance(s.status, 2)) {
           this.m.status = 2
           this.save()

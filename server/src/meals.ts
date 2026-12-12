@@ -10,26 +10,26 @@ function selected(ids: unknown) {
 }
 export async function meals({ c, uid, fid, role, path, method, b }: Context) {
   if (!fid || !path.startsWith('/meals/')) return
-  const today = (
+  const { today, tomorrow } = (
     await c.query(
-      "select (now() at time zone 'Asia/Shanghai')::date::text as day"
+      "select d::text as today,(d+1)::text as tomorrow from (select (now() at time zone 'Asia/Shanghai')::date d) clock"
     )
-  ).rows[0].day
+  ).rows[0]
   const parts = path.split('/'),
     id = parts[2],
     action = parts.slice(3).join('/')
   const chef = role !== 'member'
   if (method === 'GET') {
-    check(id === today, 409, '日期已变化，请刷新')
+    check(id === today || id === tomorrow, 409, '日期已变化，请刷新')
     check(/^[012]$/.test(action))
-    const args = [fid, today, action]
+    const args = [fid, id, action]
     await c.query(
       'insert into meals(family_id,meal_date,slot) values($1,$2,$3) on conflict do nothing',
       args
     )
     const meal = (
       await c.query(
-        'select id,status,version from meals where family_id=$1 and meal_date=$2 and slot=$3',
+        'select id,status,version,round_no as round from meals where family_id=$1 and meal_date=$2 and slot=$3 order by round_no desc limit 1',
         args
       )
     ).rows[0]
@@ -48,8 +48,23 @@ export async function meals({ c, uid, fid, role, path, method, b }: Context) {
         [fid, meal.id]
       )
     ).rows
+    const history =
+      meal.round === 1
+        ? []
+        : (
+            await c.query(
+              `
+    select m.round_no as round,
+    (select string_agg(md.name,'、' order by md.name) from meal_dishes md where md.family_id=m.family_id and md.meal_id=m.id) as menu,
+    (select string_agg(u.name || ' · ' || (select string_agg(i.name,'、' order by i.name) from order_items i where i.family_id=o.family_id and i.order_id=o.id) || case when o.note='' then '' else '（'||o.note||'）' end,chr(10) order by o.uid)
+    from orders o join users u on u.id=o.uid where o.family_id=m.family_id and o.meal_id=m.id and o.active and ($5 or o.uid=$6)) as details
+    from meals m where family_id=$1 and meal_date=$2 and slot=$3 and round_no<$4 order by round_no desc`,
+              [...args, meal.round, chef, uid]
+            )
+          ).rows
     return {
       ...meal,
+      history,
       chef,
       orders: orders.filter((o) => o.active),
       orderVersion: mine?.version || 0,
@@ -59,14 +74,54 @@ export async function meals({ c, uid, fid, role, path, method, b }: Context) {
   const args = [fid, id]
   const meal = (
     await c.query(
-      'select status,version,meal_date::text as day from meals where family_id=$1 and id=$2 for update',
+      'select status,version,slot,round_no,meal_date::text as day from meals where family_id=$1 and id=$2 for update',
       args
     )
   ).rows[0]
   check(meal, 404, '未找到餐次')
-  check(meal.day === today, 409, '本餐已过期')
+  check(meal.day === today || meal.day === tomorrow, 409, '本餐已过期')
+  // The family row lock in api.ts serializes competing round transitions.
+  const params = [fid, meal.day, meal.slot, meal.round_no]
+  const newer = await c.query(
+    'select 1 from meals where family_id=$1 and meal_date=$2 and slot=$3 and round_no>$4',
+    params
+  )
+  check(!newer.rowCount, 409, '已开启新一轮，请刷新')
+  if (method === 'POST' && (action === 'reopen' || action === 'next')) {
+    check(chef, 403, '只有大厨可以调整点单')
+    check(b.mealVersion === meal.version, 409, '餐次已变化，请刷新')
+    if (action === 'next') {
+      check(meal.status === 'READY', 409, '开饭后才能开启新一轮')
+      return (
+        await c.query(
+          'insert into meals(family_id,meal_date,slot,round_no) values($1,$2,$3,$4::integer+1) returning id,round_no as round',
+          params
+        )
+      ).rows[0]
+    }
+    check(['PREPARING', 'READY'].includes(meal.status), 409, '本轮正在点单')
+    await c.query(
+      'delete from meal_dishes where family_id=$1 and meal_id=$2',
+      args
+    )
+    await c.query(
+      'update orders o set active=false,version=version+1 where family_id=$1 and meal_id=$2 and active and not exists (select 1 from family_members m where m.uid=o.uid and m.family_id=o.family_id)',
+      args
+    )
+    await c.query(
+      "update meals set status='OPEN',version=version+1,confirmed_at=null,confirmed_by=null where family_id=$1 and id=$2",
+      args
+    )
+    return { ok: true }
+  }
   if (action === 'ready' && method === 'POST') {
     check(chef, 403, '仅厨师可操作')
+    check(meal.day === today, 409, '请在用餐当天开饭')
+    check(
+      b.mealVersion === undefined || b.mealVersion === meal.version,
+      409,
+      '菜单已变化，请刷新'
+    )
     check(meal.status === 'PREPARING', 409, '餐次状态已变化')
     await c.query(
       "update meals set status='READY',version=version+1 where family_id=$1 and id=$2",

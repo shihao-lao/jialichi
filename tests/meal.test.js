@@ -20,3 +20,12 @@ test('北京时间跨日与独立草稿', () => {
   assert.deepEqual(a, [1])
   assert.ok(canAdvance(0, 1) && canAdvance(1, 2) && !canAdvance(2, 1))
 })
+
+test('北京时间午夜，明天的预约变为今天，跨年后不跳到后天', () => {
+  const { calendar } = require('../mini/domain/meal')
+  const before = calendar(null, new Date('2026-12-31T15:59:59Z'))
+  const after = calendar(before.tomorrow, new Date('2026-12-31T16:00:00Z'))
+  assert.equal(before.tomorrow, '2027-01-01')
+  assert.equal(after.future, false)
+  assert.equal(after.date, before.tomorrow)
+})

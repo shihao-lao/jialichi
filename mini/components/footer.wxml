@@ -2,7 +2,18 @@
 <block wx:if="{{modal}}">
 <view class="mask" bindtap="tap" data-a="open" data-v=""></view>
 <view class="sheet"><view class="close" bindtap="tap" data-a="open" data-v="">×</view>
-<block wx:if="{{modal==='cart'}}"><view class="heading">今日{{slots[slot]}} · {{online?display:people[who]}}</view>
+<block wx:if="{{modal==='history'}}">
+<view class="heading">{{dateLabel}}{{slots[slot]}} · 历史记录</view>
+<view wx:for="{{history}}" wx:key="round" class="line"><view class="name">第{{item.round}}轮 · 已开饭</view>
+<view class="hint">{{item.menu}}</view><view class="history-note">{{item.details||'本轮未点菜'}}</view></view>
+</block>
+<block wx:if="{{chef&&(modal==='reopen'||modal==='next')}}">
+<view class="heading">{{modal==='reopen'?'重新开放点单？':'开启新一轮？'}}</view>
+<view class="green">{{dateLabel}}{{slots[slot]}} · 第{{round}}轮</view>
+<view class="hint">{{modal==='reopen'?'保留家人的点单和留言，取消这次菜单确认。加菜后，大厨需要再次确认菜单。':'本轮菜单和点单会保存在历史记录中，不能再修改。下一轮从空单开始，家庭菜品不变。'}}</view>
+<view class="btn" bindtap="tap" data-a="{{modal}}" data-v="0">{{modal==='reopen'?'确认重新开放':'开启第'+(round+1)+'轮'}}</view>
+<view class="dismiss" bindtap="tap" data-a="open" data-v="">取消</view></block>
+<block wx:if="{{modal==='cart'}}"><view class="heading">{{dateLabel}}{{slots[slot]}} · 第{{round}}轮 · {{online?display:people[who]}}</view>
 <view wx:for="{{picked}}" wx:key="id" class="row line" bindtap="tap" data-a="pick" data-v="{{item.id}}">{{item.name}}<view class="muted">移除</view></view>
 <input maxlength="120" placeholder="给大厨留言，比如少放辣" value="{{note}}" data-k="note" bindinput="input"/>
 <view wx:if="{{pickedCount}}" class="btn" bindtap="tap" data-a="submit" data-v="0">{{mine?'替换本餐点单':'提交点单'}}</view></block>

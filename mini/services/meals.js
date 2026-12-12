@@ -1,5 +1,5 @@
 const { api, unique } = require('./api')
-const { toggle, aggregate, day } = require('../domain/meal')
+const { toggle, aggregate, day, calendar } = require('../domain/meal')
 const { render } = require('./dishes')
 const { confirmAction } = require('./members')
 function drafts() {
@@ -15,17 +15,24 @@ function draft(p, patch) {
     ...patch
   }
 }
-async function sync(p, slot = p.data.slot, force = false) {
-  const date = day(),
+async function sync(
+  p,
+  slot = p.data.slot,
+  force = false,
+  selectedDate = p.data.date || getApp().mealDate
+) {
+  const dates = calendar(selectedDate)
+  const date = dates.date,
     base = p.base,
     s = p.data
   const meal = await api(base + '/meals/' + date + '/' + slot)
   if (p.closed || p.base !== base) return
   const stamp = new Date().toTimeString().slice(0, 8)
-  const key = [s.uid, p.fid, date, slot].join(':')
+  const key = [s.uid, p.fid, date, slot, meal.id].join(':')
   if (
     !force &&
     key === p.key &&
+    s.today === dates.today &&
     s.version === meal.version &&
     s.chef === meal.chef
   ) {
@@ -57,9 +64,13 @@ async function sync(p, slot = p.data.slot, force = false) {
   const changed = p.key === key && s.version !== meal.version
   p.key = key
   getApp().slot = slot
+  getApp().mealDate = date
   render(p, {
     slot,
-    date,
+    ...dates,
+    round: meal.round || 1,
+    history: meal.history || [],
+    historyCount: (meal.history || []).length,
     cart,
     note: saved ? saved.note : mine ? mine.note : '',
     status,
@@ -83,7 +94,8 @@ async function sync(p, slot = p.data.slot, force = false) {
 }
 async function handle(p, a, v) {
   const s = p.data
-  if (!p.key || day() !== s.date) return sync(p)
+  if (!p.key || day() !== s.today) return sync(p, s.slot, true)
+  if (a === 'date') return sync(p, s.slot, true, v)
   if (a === 'slot') return sync(p, Number(v))
   if (a === 'pick' && !s.status) {
     const cart = toggle(s.cart, v)
@@ -98,7 +110,11 @@ async function handle(p, a, v) {
     })
   }
   const root = p.base + '/meals/' + s.mealId
-  if (a === 'submit' || a === 'cancel') {
+  if (a === 'next' || a === 'reopen') {
+    if (!s.chef) return
+    await api(root + '/' + a, 'POST', { mealVersion: s.version })
+    delete drafts()[p.key]
+  } else if (a === 'submit' || a === 'cancel') {
     const cancel = a === 'cancel'
     if (cancel && !(await confirmAction('撤回本餐点单？'))) return
     if (!cancel && !s.picked.length) return
@@ -133,7 +149,8 @@ async function handle(p, a, v) {
       ids: selected.map((x) => x.id),
       mealVersion: s.version
     })
-  } else if (a === 'done') await api(root + '/ready', 'POST')
+  } else if (a === 'done')
+    await api(root + '/ready', 'POST', { mealVersion: s.version })
   await sync(p, s.slot, true)
 }
 module.exports = { draft, sync, handle }

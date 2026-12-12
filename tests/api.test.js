@@ -223,6 +223,69 @@ test('PostgreSQL 家庭接口', { skip: !process.env.TEST_DB }, async (t) => {
   assert.equal(page.data.phase, '开饭啦')
   assert.equal(page.data.final[0].name, '红烧肉')
   const client = require('../mini/services/meals')
+  const change = (who, op, mealVersion, status = 200) =>
+    call(who, root + '/' + op, 'POST', { mealVersion }, status)
+  const v = (await view(a)).version
+  await change(b, 'reopen', v, 403)
+  await change(b, 'next', v, 403)
+  await change(a, 'reopen', v)
+  const open = await view(a)
+  assert.equal(open.status, 'OPEN')
+  assert.equal(open.orders.length, 2)
+  assert.equal(open.final.length, 0)
+  await change(a, 'next', open.version, 409)
+  await call(b, order, 'PUT', {
+    ...cart,
+    note: '多放葱',
+    orderVersion: (await view(b)).orderVersion
+  })
+  const reconfirm = async () =>
+    call(a, root + '/confirm', 'POST', {
+      mealVersion: (await view(a)).version,
+      ids: cart.ids
+    })
+  await reconfirm()
+  await change(a, 'reopen', (await view(a)).version)
+  await reconfirm()
+  await call(a, root + '/ready', 'POST')
+  const latest = (await view(a)).version
+  await call(a, f + '/members/' + uid, 'PATCH', { role: 'chef' })
+  const competing = await Promise.allSettled([
+    change(a, 'next', latest),
+    change(b, 'next', latest)
+  ])
+  assert.equal(competing.filter((r) => r.status === 'fulfilled').length, 1)
+  assert.match(
+    competing.find((r) => r.status === 'rejected').reason.message,
+    /409/
+  )
+  await call(a, f + '/members/' + uid, 'PATCH', { role: 'member' })
+  const next = await view(b)
+  assert.equal(next.round, 2)
+  assert.notEqual(next.id, open.id)
+  assert.deepEqual(next.orders, [])
+  assert.match(next.history[0].details, /多放葱/)
+  assert.doesNotMatch(next.history[0].details, /少糖/)
+  assert.match((await view(a)).history[0].details, /少糖/)
+  await change(a, 'reopen', latest, 409)
+  await call(b, order, 'PUT', cart, 409)
+  const tomorrow = require('../mini/domain/meal').calendar().tomorrow
+  await client.handle(page, 'date', tomorrow)
+  assert.equal(page.data.future, true)
+  await client.handle(page, 'pick', meat.id)
+  await client.handle(page, 'submit')
+  const future = await call(a, f + '/meals/' + tomorrow + '/2')
+  assert.equal(future.orders.length, 1)
+  assert.equal((await view(a)).orders.length, 0)
+  await call(a, f + '/meals/' + future.id + '/confirm', 'POST', {
+    mealVersion: future.version,
+    ids: cart.ids
+  })
+  await call(a, f + '/meals/' + future.id + '/ready', 'POST', {}, 409)
+  await call(a, f + '/meals/2099-01-01/2', 'GET', {}, 409)
+  await client.handle(page, 'date', day)
+  assert.equal(page.data.round, 2)
+  assert.equal(page.data.pickedCount, 0)
   await client.handle(page, 'slot', 0)
   await client.handle(page, 'pick', meat.id)
   await client.handle(page, 'submit')

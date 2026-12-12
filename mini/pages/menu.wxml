@@ -1,11 +1,13 @@
 <view wx:if="{{error}}" class="hint" bindtap="tap" data-a="retry">{{error}} · 点击刷新</view>
 <view wx:if="{{ready}}" class="app"><include src="../components/header.wxml"/>
 <block wx:if="{{tab===0}}">
-<view wx:if="{{online}}" class="muted">{{date}} · 下拉刷新菜单</view><view class="row cats"><view wx:for="{{categories}}" wx:key="*this" bindtap="tap" data-a="cat" data-v="{{index}}" class="pill {{cat===index?'on':''}}">{{item}}</view></view>
+<view class="row cats"><view wx:for="{{categories}}" wx:key="*this" bindtap="tap" data-a="cat" data-v="{{index}}" class="pill {{cat===index?'on':''}}">{{item}}</view></view>
 <view wx:if="{{!chef}}" class="hint">
 <view class="row"><view>没找到想吃的菜？</view><view class="green" bindtap="tap" data-a="suggest" data-v="0">提个意向 ＋</view></view>
 <view wx:for="{{wishes}}" wx:key="id" class="line row"><view>{{item.name}}</view><view class="green">{{item.state==='pending'?'等大厨回复':item.state==='declined'?'暂不安排':item.live?'已上架，可点菜':'已下架'}}</view></view></view>
-<view wx:if="{{mine}}" class="hint">{{status?'已提交，去餐桌查看结果':'已点过菜，重新提交会替换本餐选择'}}</view>
+<view wx:if="{{status}}" class="hint row" bindtap="tap" data-a="tab" data-v="1">
+<view>{{chef?(status===2?'已开饭，可重新开放或开新一轮':'已确认，可重新开放点单'):'本轮已截止，可查看菜单'}}</view><view class="green">去餐桌 ›</view></view>
+<view wx:if="{{mine&&!status}}" class="hint">已点过菜，重新提交会替换本餐选择</view>
 <view wx:for="{{menu}}" wx:key="id" class="row card">
 <image class="pic" mode="aspectFill" src="{{item.img||'/assets/pot.svg'}}"/>
 <view class="grow"><view class="name">{{item.name}}</view><view class="muted">{{item.desc||'家常好味道'}}</view><view class="tag">{{item.kind}}　{{item.time?item.time+' 分钟':''}}</view></view>

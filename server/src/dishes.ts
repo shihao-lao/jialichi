@@ -105,7 +105,7 @@ export async function dishes({ c, fid, path, role, method, b }: Context) {
   }
   if (id)
     await c.query(
-      "update meals set version=version+1 where family_id=$1 and status='OPEN' and meal_date=(now() at time zone 'Asia/Shanghai')::date",
+      "update meals set version=version+1 where family_id=$1 and status='OPEN' and meal_date>=(now() at time zone 'Asia/Shanghai')::date",
       [fid]
     )
   return r.rows[0]

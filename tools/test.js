@@ -21,6 +21,17 @@ click('open','families');enter('newHome','二号家庭');click('create')
 check(!document.querySelector('.card'));click('edit');enter('form.name','测试面');click('store')
 click('tab',0);check(document.querySelectorAll('.card').length===1);click('tab',1);check(!document.querySelector('.card'))
 click('open','families');click('home');check(document.querySelectorAll('.card').length===2)
+click('tab',1);click('open','reopen');click('reopen')
+check(document.body.innerText.includes('2 人想吃'))
+click('confirm');click('done');click('open','next');click('next')
+check(document.body.innerText.includes('第2轮')&&!document.querySelector('.card'))
+click('open','history');check(document.querySelector('.sheet').innerText.includes('少糖'));click('open','')
+click('tab',3);click('who',1)
+document.querySelectorAll('.day-option')[1].click()
+click('pick',ids[1]);click('open','cart');check(document.querySelector('.sheet').innerText.includes('明天晚餐'));click('submit')
+check(document.body.innerText.includes('明天晚餐'))
+document.querySelectorAll('.day-option')[0].click();check(!document.querySelector('.card'));click('open','history')
+check(!document.querySelector('.sheet').innerText.includes('少糖'))
 document.title='PASS'
 }catch(e){document.title='FAIL '+e.message}
 `

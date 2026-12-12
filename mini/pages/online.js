@@ -41,7 +41,7 @@ module.exports = (tab) => ({
     this.run(() => this.load()).finally(() => wx.stopPullDownRefresh())
   },
   onShow() {
-    if (tab !== 1) return
+    if (tab !== 1 && tab !== 0) return
     const update = () => {
       if (this.key && this.data.ready && !this.data.modal)
         this.run(() => meals.sync(this))
@@ -141,6 +141,9 @@ module.exports = (tab) => ({
       if (
         [
           'slot',
+          'date',
+          'next',
+          'reopen',
           'pick',
           'choose',
           'confirm',
@@ -158,6 +161,7 @@ module.exports = (tab) => ({
         wx.removeStorageSync('active')
         getApp().drafts = {}
         getApp().slot = undefined
+        getApp().mealDate = undefined
         this.setData({ ready: false, error: '已退出登录，点击重新登录' })
         return
       }

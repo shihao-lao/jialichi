@@ -1,7 +1,9 @@
 const auto = require('miniprogram-automator'),
   assert = require('node:assert/strict')
 ;(async () => {
-  const app = await auto.connect({ wsEndpoint: 'ws://127.0.0.1:19431' })
+  const app = await auto.connect({
+    wsEndpoint: 'ws://127.0.0.1:' + (process.env.WX_AUTO_PORT || 19431)
+  })
   let p
   try {
     await app.mockWxMethod('getStorageSync', function () {
@@ -69,6 +71,36 @@ const auto = require('miniprogram-automator'),
     await tap('.navitem', 1, true)
     assert.equal((await p.data('final'))[0].name, '红烧肉')
     console.log('ready & locked PASS')
+    assert.equal((await p.$$('.round-action')).length, 0)
+    await identity(2)
+    await tap('.round-action')
+    await tap('.sheet .btn')
+    assert.equal(await p.data('status'), 0)
+    assert.equal(await p.data('orderCount'), 2)
+    await tap('.btn')
+    await tap('.btn')
+    await tap('.round-action', 1)
+    await tap('.sheet .btn')
+    assert.equal(await p.data('round'), 2)
+    assert.equal(await p.data('orderCount'), 0)
+    await tap('.history-link')
+    assert.match(await (await p.$('.sheet')).text(), /红烧肉/)
+    await tap('.close')
+    console.log('reopen, next & history PASS')
+    await identity(0)
+    await tap('.day-option', 1)
+    assert.equal(await p.data('future'), true)
+    await tap('.plus')
+    await tap('.bar .btn')
+    await tap('.sheet .btn', 0, true)
+    assert.equal(await p.data('future'), true)
+    assert.equal(await p.data('orderCount'), 1)
+    await tap('.day-option', 0)
+    assert.equal(await p.data('round'), 2)
+    assert.equal(await p.data('orderCount'), 0)
+    await tap('.history-link')
+    assert.doesNotMatch(await (await p.$('.sheet')).text(), /少糖/)
+    console.log('tomorrow & privacy PASS')
   } finally {
     await app.restoreWxMethod('getStorageSync')
     await app.restoreWxMethod('setStorageSync')

@@ -12,8 +12,8 @@ module.exports = (tab) => {
   }
   p.refresh = function (patch = {}) {
     if (patch.tab !== undefined && patch.tab !== tab) {
-      const { slot, who, cart, note, cat } = { ...this.data, ...patch }
-      getApp().shared = { slot, who, cart, note, cat }
+      const { slot, who, cart, note, cat, date } = { ...this.data, ...patch }
+      getApp().shared = { slot, who, cart, note, cat, date }
       wx.redirectTo({ url: '/pages/' + names[patch.tab] })
       return
     }

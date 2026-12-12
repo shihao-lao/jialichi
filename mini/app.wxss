@@ -234,3 +234,53 @@ input {
   margin: 24rpx 0;
   height: 46rpx;
 }
+
+.day-switch {
+  margin: 16rpx 0;
+  padding: 8rpx;
+  border-radius: 26rpx;
+  background: #f3ecdf;
+}
+.day-option {
+  padding: 17rpx 20rpx;
+  color: #705744;
+  border-radius: 20rpx;
+  font-weight: 600;
+}
+.day-active {
+  background: white;
+  color: #ad4019;
+  box-shadow: 0 3rpx 8rpx #60350b0d;
+}
+.day-switch .muted {
+  margin-right: 10rpx;
+  font-size: 22rpx;
+}
+.history-link,
+.dismiss {
+  padding: 16rpx 0;
+  color: #367059;
+  font-weight: 600;
+}
+.dismiss {
+  text-align: center;
+}
+.history-note {
+  white-space: pre-line;
+  line-height: 1.7;
+}
+.round-box {
+  background: #fff;
+  padding: 0 24rpx;
+  border-radius: 28rpx;
+  margin-top: 24rpx;
+}
+.round-action {
+  padding: 24rpx 0 14rpx;
+}
+.round-action + .round-action {
+  border-top: 1px solid #f4eee4;
+}
+.round-action .green {
+  font-size: 42rpx;
+}
