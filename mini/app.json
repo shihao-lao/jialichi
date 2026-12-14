@@ -1,5 +1,5 @@
 {
-  "pages": ["pages/menu", "pages/table", "pages/kitchen", "pages/family"],
+  "pages": ["pages/menu", "pages/table", "pages/kitchen", "pages/family", "pages/login"],
   "window": {
     "enablePullDownRefresh": true,
     "navigationBarTitleText": "家里吃",

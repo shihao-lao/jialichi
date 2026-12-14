@@ -1,0 +1,24 @@
+<view class="welcome">
+  <view class="greeting">
+    <view class="sun"><image class="mascot" src="/assets/pot.svg" mode="aspectFit"/></view>
+    <view class="brand">家里吃</view>
+    <view class="promise">{{invited?'家人邀请你一起点菜':'想吃什么，回家给你做。'}}</view>
+  </view>
+  <view class="login-actions">
+    <view wx:if="{{error}}" class="login-error">{{error}}</view>
+    <button class="wx-login" loading="{{loading}}" disabled="{{loading}}" bindtap="tap" data-a="login">{{loading?'正在登录…':retry?'重新尝试':'微信一键登录'}}</button>
+    <view class="privacy-link" bindtap="tap" data-a="privacy">登录仅用于识别你的家庭身份 · 隐私说明 ›</view>
+    <view wx:if="{{demo}}" class="try-demo" bindtap="tap" data-a="demo">体验本机演示</view>
+    <view wx:if="{{demo}}" class="demo-note">演示环境未连接微信，不会创建真实账号</view>
+  </view>
+  <block wx:if="{{privacy}}">
+    <view class="mask" bindtap="tap" data-a="privacy"></view>
+    <view class="sheet privacy-copy">
+      <view class="heading">登录与隐私说明</view>
+      <view>首次登录会使用微信提供的小程序用户标识创建账号，用于识别你加入的家庭和你提交的点单。</view>
+      <view>不读取手机号、头像或通讯录。你可以在家庭页设置昵称，供家人识别。</view>
+      <view>登录凭证保存在本机。你可以在家庭页退出登录，已提交的点单和家庭记录会保留。</view>
+      <view class="btn" bindtap="tap" data-a="privacy">知道了</view>
+    </view>
+  </block>
+</view>

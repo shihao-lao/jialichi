@@ -1,0 +1,23 @@
+.welcome {
+ min-height: 100vh;
+ padding: 44rpx 56rpx calc(58rpx + env(safe-area-inset-bottom));
+ box-sizing: border-box;
+ display: flex;
+ flex-direction: column;
+ background: linear-gradient(180deg,#fff0d4 0%,#fffaf2 65%);
+ text-align: center;
+}
+.greeting { flex: 1; display:flex; align-items:center; justify-content:center; flex-direction:column; padding:56rpx 0 84rpx; }
+.sun { width:350rpx; height:350rpx; border-radius:50%; background:#ffdb9e; display:flex; justify-content:center; align-items:center; box-shadow:0 0 0 18rpx #ffeac4; }
+.mascot {width:334rpx;height:290rpx;}
+.brand {font-size:68rpx;font-weight:900;letter-spacing:8rpx;color:#522b19;margin:58rpx 0 12rpx;}
+.promise {color:#855037;font-size:31rpx;letter-spacing:2rpx;}
+.wx-login {display:block;width:100%!important;box-sizing:border-box;background:#098851;color:white;line-height:100rpx;font-size:34rpx;font-weight:700; border:0;border-radius:54rpx;padding:0;}
+.wx-login::after {border:0}
+.wx-login[disabled] {background:#547b68;color:white;}
+.privacy-link,.demo-note {font-size:23rpx;line-height:1.6;color:#746255;}
+.privacy-link {padding:28rpx 0;}
+.try-demo {padding:22rpx;color:#90502d;font-size:29rpx;font-weight:600;}
+.login-error {color:#a5381e;margin:0 0 24rpx;font-size:27rpx;}
+.privacy-copy {text-align:left;line-height:1.7;}
+.privacy-copy>view {margin-bottom:22rpx;}

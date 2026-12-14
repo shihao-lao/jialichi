@@ -33,4 +33,16 @@ fs.writeFileSync(
     .readFileSync(f, 'utf8')
     .replace(/<block wx:if="{{!online}}">[\s\S]*?<\/block>/, '')
 )
+const login = dest + '/mini/pages/login.wxml'
+fs.writeFileSync(
+  login,
+  fs
+    .readFileSync(login, 'utf8')
+    .replace(/<view wx:if="{{demo}}"[^>]*>[^<]*<\/view>/g, '')
+)
+if (
+  fs.readFileSync(login, 'utf8').includes('data-a="demo"') ||
+  fs.readFileSync(f, 'utf8').includes('data-a="who"')
+)
+  throw Error('发布包仍含演示入口')
 console.log(dest)

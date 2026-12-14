@@ -16,11 +16,15 @@ function send(path, method, data, id) {
         r.statusCode === 200
           ? resolve(r.data.data)
           : reject(
-              Object.assign(new Error(r.data.message || '请求失败'), {
+              Object.assign(new Error(r.data?.message || '请求失败'), {
+                errorCode: r.data?.errorCode,
                 status: r.statusCode
               })
             ),
-      fail: () => reject(new Error('连接失败，请重试'))
+      fail: () =>
+        reject(
+          Object.assign(new Error('网络异常，请检查连接'), { offline: true })
+        )
     })
   )
 }
@@ -44,8 +48,18 @@ async function api(path, method = 'GET', data = {}, id = unique()) {
   } catch (e) {
     if (e.status !== 401) throw e
     wx.removeStorageSync('session')
-    await authenticate()
-    return send(path, method, data, id)
+    try {
+      await authenticate()
+      return await send(path, method, data, id)
+    } catch (err) {
+      if (!wx.getStorageSync('session') || err.status === 401) {
+        wx.removeStorageSync('session')
+        throw Object.assign(new Error('登录已过期，请重新登录'), {
+          status: 401
+        })
+      }
+      throw err
+    }
   }
 }
 function authenticate() {
@@ -55,4 +69,12 @@ function authenticate() {
     })
   return pending
 }
-module.exports = { api, unique }
+function message(e) {
+  if (e.offline) return '网络异常，请检查连接'
+  if (e.status === 401) return '请重新登录'
+  if (e.status === 403) return '当前身份没有操作权限'
+  if (e.status >= 500) return '服务暂时不可用，请稍后重试'
+  if (/^[一-鿿，。、！0-9]{2,40}$/.test(e.message)) return e.message
+  return e.status === 409 ? '内容有变化，请刷新核对' : '操作未完成，请稍后重试'
+}
+module.exports = { api, unique, message }
