@@ -1,0 +1,92 @@
+# 家里吃 P0 联调契约
+
+2026-12-13 · 路径前缀 /v1，以下 F 代表 /families/{familyId}。示例里的短 ID 代表 UUID。除登录外发送 Authorization: Bearer <session>。微信端可继续用 POST 加 X-Jlc-Action: update 代替 PATCH。
+
+## 首次进入
+
+1. POST /sessions 提交 `{"code":"微信临时码","name":"小满"}`，name 可省略。返回 data 中的 token、uid，会话有效期 7 天。DELETE /sessions 注销当前用户全部会话。邀请参数由客户端跨登录保留，登录本身不入家。
+2. GET /me 读取同一数据库快照。原有 uid、name、homes 保留，新增 hasPending 和 applications，只返回本人申请。没有用户 ID 查询参数。先检查邀请入口，否则有 homes 进入家庭，无家庭且 hasPending 展示等待页，其余显示创建或接受邀请。权限丢失后清理旧家庭视图并重查。
+3. 迁移 007 限制每人同时最多一个家庭，homes 保持数组。旧环境如有多条，按 id 区分，不能合并权限。plan.md T03 的多家庭前提已被单家庭规则替代，现验证跨家拒绝和离家后换家。升级旧库前先核对重复 uid，不能自动删除成员。
+4. POST /families 提交 `{"name":"家里吃"}` 返回 id、name，创建者为 admin。建家或加入后其他待审申请失效。PATCH /me 修改 name。GET F 返回 id、role。homes 每项新增 hasDishes（含下架）、hasLiveDishes、hasOtherMembers、canInvite。admin 和 chef 可邀请，只有 admin 能审批和分配角色。
+
+```json
+{"requestId":"r1","data":{"uid":"u","name":"小满","homes":[],"hasPending":true,"applications":[{"id":"j","familyId":"f","name":"晚饭","state":"pending","canApply":false}]}}
+```
+```json
+{"requestId":"r2","data":{"uid":"u","name":"小满","homes":[{"id":"f","name":"晚饭","role":"member","canInvite":false,"hasDishes":true,"hasLiveDishes":false,"hasOtherMembers":true}],"hasPending":false,"applications":[{"id":"j","familyId":"f","name":"晚饭","state":"approved","canApply":false}]}}
+```
+
+## 邀请和申请
+
+POST F/invites 返回 id 和一次性展示的 token，链接默认 24 小时有效。DELETE F/invites/{id} 撤销。POST /join-requests 提交 `{"token":"链接令牌","apply":false}` 检查，改为 true 提交。每次主动刷新使用新请求 ID，等待期间可直接 GET /me。示例为同一家庭已申请时的 data。
+
+```json
+{"id":"j","name":"晚饭","state":"pending","canApply":false,"alreadyPending":true}
+```
+
+| state | 处理 |
+|---|---|
+| new | 仅预览，canApply 为 true，可以提交 |
+| pending | 等待审批，同家换链接仍返回原待审 id，重复操作返回 200 和 alreadyPending=true |
+| approved | 历史审批通过不代表仍有权限，以 homes 为准。有效链接命中当前成员时 joined=true，此时 id 沿用原家庭 ID，非 joined 时有记录的 id 为申请 ID |
+| rejected | 拒绝，需新邀请 |
+| revoked | 待审链接撤销，需新邀请 |
+| expired | 到期或因已加入其他家庭而失效，需新邀请 |
+
+canApply 指该链接能否再提交，已有记录不可复用。新邀请需重新预览。不要以家庭名或数组顺序关联申请。链接失效直接检查返回 404，不影响已获批成员。未加入者看不到家庭内容。
+
+GET F/members 返回 members、pending（仅管理员）、invites（仅厨师和管理员）。PATCH F/join-requests/{申请ID} 发送 `{"approve":true}` 或 false，成功返回 ok。PATCH F/members/{uid} 的 role 可为 member、chef、admin（转让）或 remove。管理员先转让才能退出。
+
+## 菜单与同步
+
+- GET/POST F/dishes、PATCH F/dishes/{id} 沿用 name、c、desc、time、asset、live，编辑带 version。POST F/assets 上传 image，GET F/assets/{id} 取图。普通家人仅能读上架菜及关联图片。GET/POST F/wishes 和 POST F/wishes/{id}/decline 保持原接口。
+- GET F/meals/{YYYY-MM-DD}/{slot} 首次创建第 1 轮，0/1/2 对应早午晚。北京时间今天和明天可读写，新增 today、tomorrow、role。历史限同日同餐前几轮。家人仅见本人点单和公开最终菜单，厨师含管理员可见全部有效点单及留言。
+- 前台每 5 秒查一次，恢复前台或网络时立即刷新。按 uid、家庭、日期、餐次、餐次 id 隔离缓存，丢弃过时响应。比较 id、version、角色和日期。点单、撤回、状态转换会提高 version，菜品、成员、昵称变化也会更新当前轮版本，包括已确认和已开饭餐次。新轮 id 改变，版本可从 0 开始。家庭页及意向列表需单独刷新。10 秒为双机待验目标。
+- OPEN 点单中，PREPARING 已确认，READY 已开饭。确认与点单串行，先提交则旧确认需复核，先确认则拒绝后到点单。确认保存菜名快照。明天可确认，当天才可开饭。
+
+餐次 data 示例
+
+```json
+{"id":"m","round":1,"status":"OPEN","version":3,"orderVersion":1,"chef":false,"role":"member","today":"2026-12-13","tomorrow":"2026-12-14","orders":[{"uid":"u","name":"小满","note":"少盐","active":true,"version":1,"items":[{"id":"d","name":"白菜","live":true}]}],"final":[],"history":[]}
+```
+
+以下路径相对 F/meals/{餐次ID}。所有修改成功后重新读取当前餐次。
+
+| 操作 | 请求体和结果 |
+|---|---|
+| PUT /orders/me | `{"ids":["d"],"note":"少盐","orderVersion":1}` 全量替换，首次为 0，只比较本人版本。返回 `{"ok":true,"orderVersion":2,"mealVersion":4}` |
+| DELETE /orders/me | `{"orderVersion":2}` 仅撤本人，返回同上结构。撤销后版本继续递增 |
+| POST /confirm | `{"ids":["d"],"mealVersion":4}` 仅采纳有效点单中的上架菜，返回 ok |
+| POST /ready | `{"mealVersion":5}` 返回 ok。兼容旧端省略版本，新端必须带上以免误操作其他人刚确认的菜单 |
+| POST /reopen | `{"mealVersion":6}` 从准备中或开饭恢复 OPEN，保留仍在家的有效订单和留言，清除最终菜单，返回 ok |
+| POST /next | `{"mealVersion":6}` 仅 READY 可用，返回新 id、round，旧轮只读，不能把旧草稿提交到新 id |
+
+## 重试及错误
+
+认证后写请求每次用户操作生成独立 X-Request-Id，推荐 UUID，1–100 位字母数字或点、下划线、冒号、短横线。超时或重登后原样重放同一方法、路径和原始 JSON 字节，包括字段顺序。按 uid 和请求 ID 保存成功回执，和业务更新同事务提交。重放返回原回执，不代表当前版本。修改内容必须换 ID 并重新核对版本。登录换码不适用。创建邀请不保存明文令牌，重复请求返回 INVITE_CREATED，丢失链接时撤销后重新生成。
+
+```json
+{"code":409,"errorCode":"ORDER_CHANGED","message":"本人点单已更新，请刷新","requestId":"r3"}
+```
+
+code 仍为 HTTP 数字，新增 errorCode。前端保留 requestId 排查，避免按 message 分支。
+
+| HTTP | errorCode | 建议 |
+|---|---|---|
+| 401 | AUTH_REQUIRED | 重新登录一次，保留邀请参数 |
+| 403 | NOT_MEMBER / ROLE_FORBIDDEN | 前者清理原家庭缓存，后者刷新角色并停止越权动作 |
+| 404 | INVITE_INVALID / INVITE_EXPIRED / INVITE_REVOKED | 分别提示无效、过期、撤销，请重新分享 |
+| 404 | NOT_FOUND | 资源不可用，刷新列表 |
+| 409 | HAS_FAMILY / APPLICATION_CLOSED / INVITE_CREATED | 查家庭、刷新审批列表或重新生成链接 |
+| 409 | MEAL_CLOSED / MEAL_CHANGED / ORDER_CHANGED | 停止提交、重新核对汇总或重新核对本人订单 |
+| 409 | ROUND_CHANGED / DATE_CHANGED / FUTURE_MEAL | 换轮、刷新日期或等当天开饭 |
+| 422 或 409 | DISH_UNAVAILABLE | 提交或确认时刷新上架列表，保留可用选择 |
+| 409 | REQUEST_MISMATCH / CONFLICT | 检查请求 ID 或刷新冲突数据，不自动覆盖 |
+| 400、413、422 | INVALID_INPUT | 检查 JSON、大小、字段类型和 ID |
+| 500、503 | INTERNAL / UNAVAILABLE | 保留请求 ID，核对是否成功，再决定重试 |
+
+服务端按 requestId 的 UTF-8 SHA-256 十六进制值查 requestIdHash。每次网络尝试独立 attemptId。start 表示到达，end 记录状态、错误码、毫秒数及 outcome。committed 表示写事务提交，replay 为已提交回执，read 为查询，rejected 为拒绝，unconfirmed 或仅有 start 时不得推断写入结果。日志不包含原始路径、正文、会话或令牌。
+
+## 迁移与验收
+
+沿用 001–007，无新增迁移，无新服务。启动时自动执行缺失迁移。仅将 DATABASE_URL 指向独立测试库，设置 TEST_DB=1 后运行 npm run integration。测试建临时 schema，模拟微信身份。真机分享、真实登录、弱网重试、跨午夜和双机可见延迟仍须按 RELEASE.md 验证。

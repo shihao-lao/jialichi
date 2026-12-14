@@ -1,7 +1,7 @@
 import { meals } from './meals'
 import { wishes } from './wishes'
 import { dishes } from './dishes'
-import { family } from './family'
+import { addMember, family, lockMembership } from './family'
 import { createServer } from 'node:http'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { transaction, Failure, check, clean, hash, type Context } from './db'
@@ -29,29 +29,48 @@ async function route(ctx: Context) {
     return { ok: true }
   }
   if (method === 'GET' && path === '/v1/me') {
-    const homes = (
+    // One snapshot prevents an approval between the membership and application reads.
+    const profile = (
       await c.query(
-        'select f.id,f.name,m.role from families f join family_members m on f.id=m.family_id where m.uid=$1 order by f.name,f.id',
+        `
+      select u.id as uid,u.name,
+      coalesce((select json_agg(json_build_object('id',f.id,'name',f.name,'role',m.role,
+        'canInvite',m.role<>'member',
+        'hasOtherMembers',exists(select 1 from family_members x where x.family_id=f.id and x.uid<>u.id),
+        'hasDishes',exists(select 1 from dishes d where d.family_id=f.id),
+        'hasLiveDishes',exists(select 1 from dishes d where d.family_id=f.id and d.live))
+        order by f.name,f.id)
+        from family_members m join families f on f.id=m.family_id where m.uid=u.id),'[]') as homes,
+      coalesce((select json_agg(json_build_object('id',j.id,'familyId',f.id,'name',f.name,
+        'state',case when j.status<>'pending' then j.status when i.revoked then 'revoked'
+          when i.expires<=now() then 'expired' else 'pending' end,
+        'canApply',false) order by i.expires desc,j.id)
+        from join_requests j join invitations i on i.id=j.invite join families f on f.id=j.family_id
+        where j.uid=u.id),'[]') as applications
+      from users u where u.id=$1`,
         [uid]
       )
-    ).rows
+    ).rows[0]
     return {
-      uid,
-      name: (await c.query('select name from users where id=$1', [uid])).rows[0]
-        .name,
-      homes
+      ...profile,
+      hasPending: profile.applications.some(
+        (a: { state: string }) => a.state === 'pending'
+      )
     }
   }
   if (method === 'POST' && path === '/v1/families') {
+    check(
+      !(await lockMembership(c, uid)),
+      409,
+      '已有家庭，不能重复创建',
+      'HAS_FAMILY'
+    )
     const home = (
       await c.query('insert into families(name) values($1) returning id,name', [
         clean(b.name, 12)
       ])
     ).rows[0]
-    await c.query("insert into family_members values($1,$2,'admin')", [
-      home.id,
-      uid
-    ])
+    await addMember(c, home.id, uid, 'admin')
     return home
   }
   if (fid && path === '' && method === 'GET') return { id: fid, role: ctx.role }
@@ -67,10 +86,41 @@ async function route(ctx: Context) {
 }
 export function createApi(identity = wechat) {
   return createServer(async (req, res) => {
-    let requestId: string = randomUUID()
+    const start = Date.now()
+    const attemptId = randomUUID()
+    let requestId: string = attemptId
+    let replay = false
+    let outcome = 'unconfirmed'
+    let errorCode: string | undefined
+    const log = (event: string) =>
+      console.info(
+        JSON.stringify({
+          event,
+          attemptId,
+          at: new Date().toISOString(),
+          requestIdHash: hash(requestId),
+          method: req.method,
+          ...(event === 'end'
+            ? {
+                status: res.statusCode,
+                errorCode,
+                outcome,
+                ms: Date.now() - start
+              }
+            : {})
+        })
+      )
+    const supplied = req.headers['x-request-id']
+    if (
+      typeof supplied === 'string' &&
+      /^[a-zA-Z0-9_.:-]{1,100}$/.test(supplied)
+    )
+      requestId = supplied
+    log('start')
     res.setHeader('Content-Type', 'application/json; charset=utf-8')
     res.setHeader('Cache-Control', 'no-store')
     try {
+      check(!supplied || supplied === requestId)
       const method =
           req.method === 'POST' && req.headers['x-jlc-action'] === 'update'
             ? 'PATCH'
@@ -89,7 +139,7 @@ export function createApi(identity = wechat) {
         throw new Failure(400, '请求格式错误')
       }
       check(b && typeof b === 'object' && !Array.isArray(b))
-      requestId = clean(req.headers['x-request-id'] || requestId, 100)
+
       const openId =
         method === 'POST' && url === '/v1/sessions'
           ? await identity(clean(b.code, 256))
@@ -134,7 +184,8 @@ export function createApi(identity = wechat) {
               [fid, uid]
             )
           ).rows[0]?.role
-          check(role, 403, '家庭权限已失效')
+          check(role, 403, '家庭权限已失效', 'NOT_MEMBER')
+          check(!path.startsWith('/v1/'))
         }
         const ctx = { c, uid, fid, role, path, method, b }
         if (method === 'GET') return route(ctx)
@@ -149,34 +200,69 @@ export function createApi(identity = wechat) {
           )
         ).rows[0]
         if (old) {
-          check(old.fingerprint === fp, 409, '请重新发起操作')
+          check(
+            old.fingerprint === fp,
+            409,
+            '请重新发起操作',
+            'REQUEST_MISMATCH'
+          )
+          // A receipt cannot grant privileges lost since the original write.
+          if (fid) {
+            if (/^\/(members|join-requests)\//.test(path))
+              check(role === 'admin', 403, '仅管理员可操作')
+            else if (
+              !/^\/meals\/[^/]+\/orders\/me$/.test(path) &&
+              path !== '/wishes'
+            )
+              check(role !== 'member', 403, '仅厨师可操作')
+          }
+          check(
+            path !== '/invites',
+            409,
+            '邀请已生成，请重新生成链接',
+            'INVITE_CREATED'
+          )
+          replay = true
           return old.result
         }
         const result = await route(ctx)
-        if (path === '/invites') return result
+        // Never persist the plaintext invitation token.
         await c.query(
           'insert into requests(uid,request_id,fingerprint,result) values($1,$2,$3,$4)',
-          [uid, requestId, fp, result]
+          [uid, requestId, fp, path === '/invites' ? {} : result]
         )
         return result
       })
+      outcome = replay ? 'replay' : method === 'GET' ? 'read' : 'committed'
       res.end(JSON.stringify({ data, requestId }))
     } catch (e) {
-      const status = e instanceof Failure ? e.status : 500
-      if (status === 500)
-        console.error(
-          requestId,
-          (e as Error).name,
-          (e as { code?: string }).code
-        )
+      const invalid = ['22P02', '22003', '22021'].includes(
+        (e as { code?: string })?.code || ''
+      )
+      const status = e instanceof Failure ? e.status : invalid ? 422 : 500
+      errorCode =
+        e instanceof Failure
+          ? e.errorCode
+          : invalid
+            ? 'INVALID_INPUT'
+            : 'INTERNAL'
+      if (status < 500) outcome = 'rejected'
       res.statusCode = status
       res.end(
         JSON.stringify({
-          message: e instanceof Failure ? e.message : '服务暂不可用',
+          message:
+            e instanceof Failure
+              ? e.message
+              : invalid
+                ? '请检查输入'
+                : '服务暂不可用',
+          errorCode,
           code: status,
           requestId
         })
       )
+    } finally {
+      log('end')
     }
   })
 }

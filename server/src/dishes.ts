@@ -1,5 +1,5 @@
 import sharp from 'sharp'
-import { check, clean, Failure, type Context } from './db'
+import { check, clean, refreshMeals, Failure, type Context } from './db'
 export async function dishes({ c, fid, path, role, method, b }: Context) {
   const [_, kind, id] = path.split('/')
   if (!fid || !['assets', 'dishes'].includes(kind)) return
@@ -56,6 +56,7 @@ export async function dishes({ c, fid, path, role, method, b }: Context) {
     kind === 'dishes' &&
       ((method === 'POST' && !id) || (method === 'PATCH' && id))
   )
+  if (id) check(Number.isInteger(b.version))
   const minutes = b.time ? Number(b.time) : null
   check(
     Number.isInteger(b.c) &&
@@ -103,10 +104,6 @@ export async function dishes({ c, fid, path, role, method, b }: Context) {
     )
     check(updated.rowCount, 409, '意向已被处理，请刷新')
   }
-  if (id)
-    await c.query(
-      "update meals set version=version+1 where family_id=$1 and status='OPEN' and meal_date>=(now() at time zone 'Asia/Shanghai')::date",
-      [fid]
-    )
+  await refreshMeals(c, fid)
   return r.rows[0]
 }

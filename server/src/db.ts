@@ -5,7 +5,19 @@ export const pool = new Pool({ connectionString: process.env.DATABASE_URL })
 export const hash = (s: string) => createHash('sha256').update(s).digest('hex')
 export class Failure extends Error {
   status: number
-  constructor(status: number, message: string) {
+  constructor(
+    status: number,
+    message: string,
+    readonly errorCode: string = (
+      {
+        401: 'AUTH_REQUIRED',
+        403: 'ROLE_FORBIDDEN',
+        404: 'NOT_FOUND',
+        409: 'CONFLICT',
+        503: 'UNAVAILABLE'
+      } as Record<number, string>
+    )[status] ?? 'INVALID_INPUT'
+  ) {
     super(message)
     this.status = status
   }
@@ -13,17 +25,29 @@ export class Failure extends Error {
 export function check(
   condition: unknown,
   status = 422,
-  message = '请检查输入'
+  message = '请检查输入',
+  errorCode?: string
 ): asserts condition {
-  if (!condition) throw new Failure(status, message)
+  if (!condition) throw new Failure(status, message, errorCode)
 }
 export function clean(value: unknown, max: number, min = 1) {
   check(
     typeof value === 'string' &&
+      !value.includes('\0') &&
       value.trim().length >= min &&
       value.trim().length <= max
   )
   return value.trim()
+}
+// Invalidate only the current round of each pollable date and slot.
+export async function refreshMeals(c: PoolClient, fid: string) {
+  await c.query(
+    `update meals m set version=m.version+1 where family_id=$1
+    and meal_date >= (clock_timestamp() at time zone 'Asia/Shanghai')::date
+    and not exists (select 1 from meals n where n.family_id=m.family_id
+      and n.meal_date=m.meal_date and n.slot=m.slot and n.round_no>m.round_no)`,
+    [fid]
+  )
 }
 export async function transaction<T>(run: (c: PoolClient) => Promise<T>) {
   const c = await pool.connect()
