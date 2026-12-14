@@ -1,19 +1,53 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { WX_APP_ID: appid, API_URL: baseUrl } = process.env
+const domain = (baseUrl || '').replace(/^https:\/\//, '')
 if (
   !/^wx[a-f0-9]{16}$/.test(appid || '') ||
-  !/^https:\/\/[a-z0-9.-]+$/i.test(baseUrl || '')
+  domain === baseUrl ||
+  domain.length > 253 ||
+  !/\.[a-z]{2,63}$/i.test(domain) ||
+  !domain
+    .split('.')
+    .every((part) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(part))
 )
   throw Error('请先配置 WX_APP_ID 和 API_URL（HTTPS 域名，不含路径）')
 fs.mkdirSync('work', { recursive: true })
 const dest = fs.mkdtempSync('work/release-')
-fs.cpSync('mini', dest + '/mini', {
-  recursive: true,
-  filter: (file) =>
-    !['demo.js', 'local.js', 'config.local.js'].includes(path.basename(file)) &&
-    !/^[0-5]\.svg$/.test(path.basename(file))
-})
+// Copy only runtime inputs. Never copy local configs even temporarily.
+const files = [
+  'app.js',
+  'app.json',
+  'app.wxss',
+  'domain/meal.js',
+  'pages/online.js',
+  'pages/login.json',
+  'pages/login.wxss',
+  ...['menu', 'table', 'family', 'kitchen', 'login'].flatMap((page) => [
+    'pages/' + page + '.js',
+    'pages/' + page + '.wxml'
+  ]),
+  ...['api', 'dishes', 'meals', 'members', 'wishes'].map(
+    (name) => 'services/' + name + '.js'
+  ),
+  ...['footer', 'header', 'members', 'status'].map(
+    (name) => 'components/' + name + '.wxml'
+  ),
+  ...[
+    'pot',
+    'add',
+    'profile',
+    'wish',
+    ...[0, 1, 2, 3].flatMap((n) => ['nav' + n, 'nav' + n + '-active'])
+  ].map((name) => 'assets/' + name + '.svg')
+]
+for (const name of files) {
+  const source = path.join('mini', name)
+  const target = path.join(dest, 'mini', name)
+  if (!fs.lstatSync(source).isFile()) throw Error('缺少发布文件 ' + name)
+  fs.mkdirSync(path.dirname(target), { recursive: true })
+  fs.copyFileSync(source, target)
+}
 fs.writeFileSync(
   dest + '/project.config.json',
   JSON.stringify({ ...require('../project.config.json'), appid }, null, 2)
