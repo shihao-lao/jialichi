@@ -65,15 +65,64 @@ for (let i = 0; i < 6; i++) {
   )
   put(i, s)
 }
-;[
-  'M3 10h18q-1 10-9 10T3 10M8 7V4m4 3V3m4 4V4',
-  'M5 4h14v17H5zM9 9h6m-6 5h6',
-  'M5 14Q-2 8 6 6Q12 -1 18 6Q26 8 19 14v6H5zM6 16h12',
-  'M3 11L12 3l9 8v10H3zM10 21v-7h4v7'
-].forEach((d, i) =>
+
+// 点菜、餐桌、厨房、家庭。轮廓和内部细节分开，实心时保留白色细节。
+const navigation = [
+  [
+    'M12 6Q8 3 2.5 4.5V19Q8 17.5 12 21Q16 17.5 21.5 19V4.5Q16 3 12 6Z',
+    'M12 6.5V19M6 9l2.5.5M6 13l2.5.5M15.5 9.5L18 9'
+  ],
+  ['M3 16a9 9 0 0 1 18 0Z', 'M7.5 12.5Q8 11 10 10', 'M10 4h4M12 4v3M2 19.5h20'],
+  [
+    'M5 14a4.6 4.6 0 0 1 2-9 5.7 5.7 0 0 1 10 0 4.6 4.6 0 0 1 2 9v7H5Z',
+    'M5.5 17h13M10 13l-.5-2.5M14 13l.5-2.5'
+  ],
+  [
+    'M3 10L12 2.8 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
+    'M12 16.8l-3.2-3.1c-2.3-2.5 1.1-5.5 3.2-3 2.1-2.5 5.5.5 3.2 3Z'
+  ]
+]
+function icon(name, body, color, width = 1.9) {
   put(
-    'nav' + i,
-    `<path d="${d}" stroke="#643b24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`,
+    name,
+    '<g fill="none" stroke="' +
+      color +
+      '" stroke-width="' +
+      width +
+      '" stroke-linecap="round" stroke-linejoin="round">' +
+      body +
+      '</g>',
     '0 0 24 24'
   )
+}
+navigation.forEach(([outline, inside, outside], i) => {
+  for (const active of [false, true]) {
+    const color = active ? '#bc421b' : '#74695e'
+    icon(
+      'nav' + i + (active ? '-active' : ''),
+      '<path d="' +
+        outline +
+        '" fill="' +
+        (active ? color : 'none') +
+        '"/>' +
+        '<path d="' +
+        inside +
+        '" stroke="' +
+        (active ? 'white' : color) +
+        '"/>' +
+        (outside ? '<path d="' + outside + '"/>' : ''),
+      color
+    )
+  }
+})
+icon(
+  'profile',
+  '<circle cx="12" cy="7.5" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/>',
+  '#367059'
+)
+icon('add', '<path d="M5 12h14M12 5v14"/>', '#bc421b', 2.6)
+icon(
+  'wish',
+  '<path d="M8 19l-5 2 1-5A9.5 8.5 0 1 1 12 19.5Q10 19.5 8 19Z M8 11h8"/>',
+  '#367059'
 )

@@ -1,4 +1,4 @@
-const { categories, family, load, persist } = require('../services/local')
+const { categories, load, persist } = require('../services/local')
 const {
   day,
   calendar,
@@ -60,7 +60,9 @@ module.exports = () => ({
       mine &&
       ((!s.ready && !s.cart.length) || patch.restoreOrder)
     ) {
-      patch.cart = s.cart = mine.items.map((x) => x.id)
+      patch.cart = s.cart = mine.items
+        .map((x) => x.id)
+        .filter((id) => h.dishes.some((d) => d.id === id && d.live))
       patch.note = s.note = mine.note
     }
     for (const row of list) {
@@ -93,8 +95,6 @@ module.exports = () => ({
       history,
       historyCount: history.length,
       home: h.name,
-      homes: this.db.homes.map((x) => x.name),
-      active: this.db.active,
       chef: s.who === 2,
       dishes,
       menu,
@@ -122,6 +122,7 @@ module.exports = () => ({
       return this.tip('存储空间不足，请清理后重试')
     }
     this.refresh({ modal: '', ...patch })
+    return true
   },
   tip(title) {
     wx.showToast({ title, icon: 'none' })
@@ -216,20 +217,17 @@ module.exports = () => ({
           tab: n === 2 ? 1 : 0
         })
       case 'open':
-        return this.setData({ modal: v, newHome: '' })
-      case 'home':
-        this.db.active = n
-        return this.save({ ...reset, tab: 0 })
-      case 'create': {
-        const name = s.newHome.trim()
-        if (!name || s.homes.includes(name))
-          return this.tip('请输入新的家庭名称')
-        this.db.active = this.db.homes.push(family(name)) - 1
-        return this.save({ ...reset, tab: 2, who: 2 })
-      }
+        return this.setData({ modal: v })
       case 'pick':
-        if (!s.status) this.refresh({ cart: toggle(s.cart, n) })
+        if (!s.status) {
+          const cart = toggle(s.cart, n)
+          this.refresh({ cart, modal: cart.length ? s.modal : '' })
+        }
         return
+      case 'cancel':
+        if (s.status || !s.mine) return
+        this.m.orders = this.m.orders.filter((o) => o.uid !== 'demo-' + s.who)
+        return this.save(reset)
       case 'submit': {
         if (s.status || !s.picked.length) return
         const name = s.people[s.who]
@@ -240,7 +238,11 @@ module.exports = () => ({
           items: s.picked.map(({ id, name }) => ({ id, name }))
         })
         this.h.meals[this.mid] = this.m
-        this.save({ ...reset, tab: 1 })
+        if (
+          this.save({ ...reset, tab: 1, restoreOrder: true }) &&
+          wx.redirectTo
+        )
+          this.tip('点单已提交')
         return
       }
       case 'choose':

@@ -1,0 +1,3 @@
+<view wx:if="{{online&&!ready&&!error}}" class="empty">正在准备家庭数据…</view>
+<view wx:if="{{error&&!modal}}" class="hint" bindtap="tap" data-a="retry">{{error}} · 点击重试</view>
+<view wx:if="{{online&&ready&&progress&&!modal}}" class="sync-tip">{{progress}}</view>

@@ -1,4 +1,4 @@
-<view wx:if="{{error}}" class="hint" bindtap="tap" data-a="retry">{{error}} · 点击刷新</view>
+<include src="../components/status.wxml"/>
 <view wx:if="{{ready}}" class="app"><include src="../components/header.wxml"/>
 <block wx:if="{{tab===2}}">
 <view class="heading">我的厨房</view>

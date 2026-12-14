@@ -1,4 +1,4 @@
-<view class="row top"><view bindtap="tap" data-a="open" data-v="families" class="title">{{home}} ﹀</view><view bindtap="tap" data-a="tab" data-v="3" class="user">●　{{online?display:people[who]}}　⇄</view></view>
+<view class="row top"><view class="title">{{home}}</view><view bindtap="tap" data-a="tab" data-v="3" class="user"><image class="inline-icon" src="/assets/profile.svg"/>{{online?display:people[who]}} ›</view></view>
 <block wx:if="{{tab!==2&&tab!==3}}">
 <view wx:if="{{tab===0}}" class="hero"><image class="pot" src="/assets/pot.svg"/><view class="over">家 里 吃　 /　{{dateLabel}}菜单</view><view class="big">{{dateLabel}}想吃点啥？</view><view>挑几道喜欢的，等开饭吧</view></view>
 <view class="row day-switch">
@@ -6,5 +6,6 @@
 <view class="day-option {{future?'day-active':''}}" bindtap="tap" data-a="date" data-v="{{tomorrow}}">明天预约</view>
 <view class="muted">{{date}} · 第{{round}}轮</view>
 </view>
-<view class="row"><view class="row slots"><view wx:for="{{slots}}" wx:key="*this" bindtap="tap" data-a="slot" data-v="{{index}}" class="slot {{slot===index?'current':''}}">{{item}}</view></view><view class="green">{{phase}}</view></view>
+<view class="row"><view class="row slots"><view wx:for="{{slots}}" wx:key="*this" bindtap="tap" data-a="slot" data-v="{{index}}" class="slot {{slot===index?'current':''}}">{{item}}</view></view><view class="green">{{status===1?'已确认，准备中':status===2?'已开饭':'点单中'}}</view></view>
+<view wx:if="{{online&&stamp}}" class="muted">上次同步 {{stamp}}</view>
 </block>

@@ -1,7 +1,9 @@
-<view class="nav row"><view wx:for="{{tabs}}" wx:key="*this" wx:if="{{!online||chef||index!==2}}" class="navitem {{tab===index?'active':''}}" bindtap="tap" data-a="tab" data-v="{{index}}"><image class="icon" src="/assets/nav{{index}}.svg"/>{{item}}</view></view>
+<view wx:if="{{!online||hasFamily}}" class="nav row"><view wx:for="{{tabs}}" wx:key="*this" wx:if="{{!online||chef||index!==2}}" class="navitem {{tab===index?'active':''}}" bindtap="tap" data-a="tab" data-v="{{index}}"><view class="nav-symbol"><image class="icon" src="/assets/nav{{index}}{{tab===index?'-active':''}}.svg"/></view>{{item}}</view></view>
 <block wx:if="{{modal}}">
 <view class="mask" bindtap="tap" data-a="open" data-v=""></view>
 <view class="sheet"><view class="close" bindtap="tap" data-a="open" data-v="">×</view>
+<view wx:if="{{error}}" class="hint">{{error}}</view>
+<view wx:if="{{progress}}" class="green">{{progress}}</view>
 <block wx:if="{{modal==='history'}}">
 <view class="heading">{{dateLabel}}{{slots[slot]}} · 历史记录</view>
 <view wx:for="{{history}}" wx:key="round" class="line"><view class="name">第{{item.round}}轮 · 已开饭</view>
@@ -13,12 +15,22 @@
 <view class="hint">{{modal==='reopen'?'保留家人的点单和留言，取消这次菜单确认。加菜后，大厨需要再次确认菜单。':'本轮菜单和点单会保存在历史记录中，不能再修改。下一轮从空单开始，家庭菜品不变。'}}</view>
 <view class="btn" bindtap="tap" data-a="{{modal}}" data-v="0">{{modal==='reopen'?'确认重新开放':'开启第'+(round+1)+'轮'}}</view>
 <view class="dismiss" bindtap="tap" data-a="open" data-v="">取消</view></block>
+<block wx:if="{{!online&&modal==='confirm'}}">
+<view class="heading">确认菜单？</view>
+<view class="hint">确认后将停止本轮点单。</view>
+<view class="btn" bindtap="tap" data-a="confirm" data-v="0">确认制作</view>
+<view class="dismiss" bindtap="tap" data-a="open" data-v="">再看看</view></block>
+<block wx:if="{{modal==='cancel'}}">
+<view class="heading">撤回{{dateLabel}}{{slots[slot]}}的点单？</view>
+<view class="hint">本轮你选的菜和留言会一起撤回，之后可以重新点菜。</view>
+<view class="btn" bindtap="tap" data-a="cancel" data-v="0">确认撤单</view>
+<view class="dismiss" bindtap="tap" data-a="open" data-v="">保留点单</view></block>
 <block wx:if="{{modal==='cart'}}"><view class="heading">{{dateLabel}}{{slots[slot]}} · 第{{round}}轮 · {{online?display:people[who]}}</view>
 <view wx:for="{{picked}}" wx:key="id" class="row line" bindtap="tap" data-a="pick" data-v="{{item.id}}">{{item.name}}<view class="muted">移除</view></view>
-<input maxlength="120" placeholder="给大厨留言，比如少放辣" value="{{note}}" data-k="note" bindinput="input"/>
-<view wx:if="{{pickedCount}}" class="btn" bindtap="tap" data-a="submit" data-v="0">{{mine?'替换本餐点单':'提交点单'}}</view></block>
-<block wx:if="{{modal==='families'}}"><view class="heading">切换家庭</view>
-<view wx:for="{{homes}}" wx:key="*this" class="line" bindtap="tap" data-a="home" data-v="{{index}}">{{item}} {{active===index?'✓':''}}</view>
+<input disabled="{{submitting}}" maxlength="120" placeholder="给大厨留言，比如少放辣" value="{{note}}" data-k="note" bindinput="input"/>
+<view wx:if="{{pickedCount}}" class="btn" bindtap="tap" data-a="submit" data-v="0">{{submitting?'正在提交…':mine?'替换本餐点单':'提交点单'}}</view></block>
+<block wx:if="{{online&&!hasFamily&&modal==='families'}}"><view class="heading">创建家庭</view>
+<view class="hint">每人只能加入一个家庭。创建后，其他入家申请将失效。</view>
 <input placeholder="输入新家庭名称" maxlength="12" data-k="newHome" bindinput="input"/><view class="btn" bindtap="tap" data-a="create" data-v="0">创建家庭</view></block>
 <block wx:if="{{modal==='wish'}}"><view class="heading">想吃什么？</view><view class="muted">意向只发给大厨。等大厨上架后，再到菜单里点菜。</view>
 <input placeholder="想吃的菜名" maxlength="16" data-k="wishName" value="{{wishName}}" bindinput="input"/>

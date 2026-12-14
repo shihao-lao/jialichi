@@ -137,14 +137,51 @@ page {
   border-radius: 60rpx;
 }
 .plus {
-  width: 60rpx;
-  line-height: 60rpx;
-  font-size: 36rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 68rpx;
+  height: 68rpx;
+  background: #fff2e7;
+  border: 2rpx solid #efb18a;
   align-self: flex-end;
   margin-bottom: 6rpx;
 }
-.yes {
+.pick-icon {
+  width: 40rpx;
+  height: 40rpx;
+}
+.picked-card {
+  border-color: #76a58a;
+  background: #f5fbf5;
+}
+.decision {
+  color: #716558;
+  background: #f5f1eb;
+  border-radius: 36rpx;
+  padding: 10rpx 18rpx;
+  font-size: 24rpx;
+  flex-shrink: 0;
+}
+.plus.yes {
+  width: auto;
+  flex-shrink: 0;
+  padding: 0 20rpx;
+  font-size: 24rpx;
+  color: #305e49;
+  background: white;
+  border-color: #76a58a;
+}
+.accepted {
   background: #397257;
+  border-color: #397257;
+  color: white;
+}
+.inline-icon {
+  width: 32rpx;
+  height: 32rpx;
+  vertical-align: middle;
+  margin-right: 8rpx;
 }
 .btn {
   padding: 24rpx;
@@ -168,24 +205,31 @@ page {
 }
 .navitem {
   text-align: center;
-  width: 25%;
-  color: #524436;
+  flex: 1;
+  color: #74695e;
   font-size: 23rpx;
-  opacity: 0.58;
 }
-.active {
+.navitem.active {
   font-weight: bold;
-  color: #de491e;
-  opacity: 1;
+  color: #ad3915;
+}
+.nav-symbol {
+  width: 104rpx;
+  padding: 5rpx 0;
+  margin: 0 auto 4rpx;
+  border-radius: 40rpx;
+}
+.active .nav-symbol {
+  background: #ffe6d1;
 }
 .icon {
   width: 46rpx;
   height: 46rpx;
   display: block;
-  margin: 0 auto 5rpx;
+  margin: 0 auto;
 }
 .bar {
-  bottom: calc(132rpx + env(safe-area-inset-bottom));
+  bottom: calc(144rpx + env(safe-area-inset-bottom));
   left: 32rpx;
   right: 32rpx;
   padding: 12rpx 12rpx 12rpx 38rpx;
@@ -284,3 +328,14 @@ input {
 .round-action .green {
   font-size: 42rpx;
 }
+
+.app { padding-bottom: calc(320rpx + env(safe-area-inset-bottom)); }
+.nav { z-index: 3; }
+.bar { z-index: 4; bottom: calc(152rpx + env(safe-area-inset-bottom)); }
+.mask { z-index: 5; }
+.sheet { z-index: 6; box-sizing: border-box; overflow-y: auto; }
+.sheet .btn { position: sticky; bottom: 0; }
+.empty .muted { margin-top: 18rpx; line-height: 1.7; font-size: 28rpx; }
+.hint, .dismiss { font-size: 28rpx; }
+.line[bindtap], .line [bindtap], .dismiss { padding-top: 22rpx; padding-bottom: 22rpx; }
+.sync-tip { position: fixed; top: 12rpx; left: 50%; transform: translateX(-50%); z-index: 4; pointer-events: none; color: #25644b; background: #fffaf2; border-radius: 32rpx; padding: 10rpx 24rpx; }

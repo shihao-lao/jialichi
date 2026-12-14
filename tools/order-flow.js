@@ -25,7 +25,7 @@ const auto = require('miniprogram-automator'),
       const el = (await p.$$(sel))[i]
       assert.ok(el, sel)
       await el.tap()
-      await new Promise((r) => setTimeout(r, nav ? 750 : 220))
+      await new Promise((r) => setTimeout(r, nav ? 1100 : 370))
       if (nav) p = await app.currentPage()
     }
     const identity = async (i) => {
@@ -46,6 +46,8 @@ const auto = require('miniprogram-automator'),
       assert.ok(await p.$('.bar'))
       await tap('.bar .btn')
       await (await p.$('.sheet input')).input(i ? '少糖' : '少盐')
+      if (process.env.P0_SHOTS && !i)
+        await app.screenshot({ path: 'work/p0-cart.png' })
       await tap('.sheet .btn', 0, true)
       assert.equal((await p.data('orders')).length, 1)
       assert.deepEqual(
@@ -60,9 +62,13 @@ const auto = require('miniprogram-automator'),
       (await p.data('notes')).map((x) => x.note),
       ['少盐', '少糖']
     )
+    if (process.env.P0_SHOTS)
+      await app.screenshot({ path: 'work/p0-table.png' })
     console.log('summary PASS')
     assert.match(await (await p.$('.app')).text(), /2 人想吃/)
     await tap('.btn')
+    assert.equal(await p.data('status'), 0)
+    await tap('.sheet .btn')
     assert.equal(await p.data('status'), 1)
     await tap('.btn')
     assert.equal(await p.data('status'), 2)
@@ -78,6 +84,7 @@ const auto = require('miniprogram-automator'),
     assert.equal(await p.data('status'), 0)
     assert.equal(await p.data('orderCount'), 2)
     await tap('.btn')
+    await tap('.sheet .btn')
     await tap('.btn')
     await tap('.round-action', 1)
     await tap('.sheet .btn')

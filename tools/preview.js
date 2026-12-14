@@ -8,7 +8,7 @@ const tpl = read('wxml')
   .replace(/<image/g, '<img')
   .replace(/\bview\b/g, 'div')
 const css = read('wxss')
-  .replace(/page\{/, 'body{')
+  .replace(/page\s*\{/, 'body{')
   .replace(/(\d+)rpx/g, (_, n) => n / 7.5 + 'rem')
 const assets = Object.fromEntries(
   fs
