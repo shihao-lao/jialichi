@@ -17,13 +17,17 @@ function send(path, method, data, id) {
           ? resolve(r.data.data)
           : reject(
               Object.assign(new Error(r.data?.message || '请求失败'), {
+                requestId: r.data?.requestId || id,
                 errorCode: r.data?.errorCode,
                 status: r.statusCode
               })
             ),
       fail: () =>
         reject(
-          Object.assign(new Error('网络异常，请检查连接'), { offline: true })
+          Object.assign(new Error('网络异常，请检查连接'), {
+            offline: true,
+            requestId: id
+          })
         )
     })
   )
@@ -43,11 +47,16 @@ function unique() {
 }
 async function api(path, method = 'GET', data = {}, id = unique()) {
   if (!wx.getStorageSync('session')) await authenticate()
+  const original = wx.getStorageSync('session')
   try {
     return await send(path, method, data, id)
   } catch (e) {
     if (e.status !== 401) throw e
-    wx.removeStorageSync('session')
+    const current = wx.getStorageSync('session')
+    // A different request may already have refreshed this expired session.
+    if (current && current !== original) return send(path, method, data, id)
+    if (!current && !pending) throw e
+    if (current) wx.removeStorageSync('session')
     try {
       await authenticate()
       return await send(path, method, data, id)
