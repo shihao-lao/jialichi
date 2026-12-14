@@ -8,3 +8,5 @@ node_modules/
 *.key
 mini/config.local.js
 dist/
+backups/
+*.dump
