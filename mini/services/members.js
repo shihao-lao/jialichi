@@ -46,7 +46,7 @@ async function members(page, a, v) {
     return
   } else if (a === 'revoke') {
     await api(base + '/invites/' + v, 'DELETE')
-    page.setData({ shareToken: '' })
+    if (page.data.shareId === v) page.setData({ shareToken: '', shareId: '' })
   } else if (a === 'approve' || a === 'reject')
     await api(base + '/join-requests/' + v, 'PATCH', {
       approve: a === 'approve'

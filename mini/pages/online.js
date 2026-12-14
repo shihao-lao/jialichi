@@ -41,8 +41,11 @@ module.exports = (tab) => ({
     wx.onNetworkStatusChange?.(this.network)
     return this.run(() => this.load())
   },
-  onShareAppMessage() {
-    return this.data.shareToken
+  onShareAppMessage({ from } = {}) {
+    return from === 'button' &&
+      tab === 3 &&
+      this.data.chef &&
+      this.data.shareToken
       ? {
           title: '来「' + this.data.home + '」一起点菜',
           path: '/pages/family?invite=' + this.data.shareToken
@@ -71,10 +74,8 @@ module.exports = (tab) => ({
   },
   async refresh(force = false) {
     if (this.hidden || this.closed) return
-    if (
-      this.data.modal &&
-      !(this.data.modal === 'cart' && getApp().attempts?.[this.key]?.unknown)
-    ) {
+    const cartOpen = this.data.modal === 'cart'
+    if (this.data.modal && !cartOpen) {
       this.deferred = true
       if (this.fid && !this.busy)
         return this.run(async () => {
@@ -86,20 +87,7 @@ module.exports = (tab) => ({
               status: 403,
               errorCode: 'NOT_MEMBER'
             })
-          if (this.data.chef && home.role === 'member') {
-            this.setData({
-              modal: '',
-              form: {},
-              shareToken: '',
-              chef: false,
-              admin: false,
-              orders: [],
-              list: [],
-              history: [],
-              notes: [],
-              pending: [],
-              invites: []
-            })
+          if (this.restrictRole(home.role)) {
             wx.showToast({ title: '身份已更新为家人', icon: 'none' })
           }
         }, 'permission')
@@ -116,11 +104,46 @@ module.exports = (tab) => ({
         this.setData({ error: '尚未收到点单，请重新提交' })
         return
       }
+      if (cartOpen)
+        return meals.sync(this, this.data.slot, force, undefined, true)
       if (!this.data.ready || tab >= 2 || !this.key || force) return this.load()
       await meals.sync(this)
     }, 'sync')
   },
+  restrictRole(role) {
+    if (this.data.admin && role !== 'admin')
+      this.setData({ admin: false, pending: [] })
+    if (!this.data.chef || role !== 'member') return false
+    this.dishAttempt = null
+    // Clear privileged data before the next network request, which can fail.
+    this.setData({
+      ready: false,
+      chef: false,
+      modal: '',
+      shareToken: '',
+      shareId: '',
+      guide: false,
+      invites: [],
+      form: {},
+      orders: [],
+      notes: [],
+      list: [],
+      history: [],
+      wishes: [],
+      dishes: [],
+      menu: [],
+      picked: [],
+      orderCount: 0,
+      wishCount: 0,
+      historyCount: 0,
+      pickedCount: 0,
+      dishCount: 0,
+      menuCount: 0
+    })
+    return true
+  },
   clearFamily() {
+    this.dishAttempt = null
     const app = getApp()
     app.drafts = {}
     app.attempts = {}
@@ -132,8 +155,34 @@ module.exports = (tab) => ({
     this.key = ''
     this.fid = null
     this.base = ''
+    this.deferred = false
     this.setData({
       ready: false,
+      uid: '',
+      display: '',
+      nickname: '',
+      shareId: '',
+      invite: null,
+      inviteError: '',
+      wishName: '',
+      wishNote: '',
+      newHome: '',
+      guide: false,
+      invited: false,
+      mealId: '',
+      date: '',
+      slot: 2,
+      cat: 0,
+      mine: false,
+      dirty: false,
+      stamp: '',
+      phase: '',
+      orderCount: 0,
+      wishCount: 0,
+      historyCount: 0,
+      pickedCount: 0,
+      dishCount: 0,
+      menuCount: 0,
       shareToken: '',
       modal: '',
       hasFamily: false,
@@ -253,12 +302,14 @@ module.exports = (tab) => ({
     return this.busy
   },
   async load() {
-    const { uid, name, homes, applications = [] } = await api('/me')
+    const { uid, name, homes, applications = [], serverTime } = await api('/me')
     if (this.closed) return
+    this.clockOffset = Number.isFinite(serverTime) ? serverTime - Date.now() : 0
     const h = homes[0]
     const chef = !!h && h.role !== 'member'
     if (this.fid && (this.fid !== h?.id || this.data.uid !== uid))
       this.clearFamily()
+    if (h) this.restrictRole(h.role)
     if (tab === 3 && !this.query.invite) {
       if (h && this.data.invite?.state === 'pending') return go(0)
       const pending = applications.find((x) => x.state === 'pending')
@@ -322,8 +373,10 @@ module.exports = (tab) => ({
   },
   input(e) {
     if (this.data.submitting) return
-    if (e.currentTarget.dataset.k === 'note')
-      meals.draft(this, { note: e.detail.value })
+    if (e.currentTarget.dataset.k === 'note') {
+      const note = e.detail.value
+      return this.setData({ note, dirty: meals.draft(this, { note }) })
+    }
     this.setData({ [e.currentTarget.dataset.k]: e.detail.value })
   },
   tap(e) {
@@ -369,6 +422,7 @@ module.exports = (tab) => ({
       }
       if (a === 'tab') return Number(v) === tab ? undefined : go(Number(v))
       if (a === 'open') {
+        if (s.modal === 'dish') this.dishAttempt = null
         if (!v) this.deferred = true
         if (v === 'cart' && (s.status || !s.pickedCount)) return
         return this.setData({ modal: v, newHome: '' })

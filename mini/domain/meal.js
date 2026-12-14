@@ -15,8 +15,7 @@ function calendar(selected, now = new Date()) {
   }
 }
 function archive(meal, who) {
-  const menu = aggregate(meal)
-    .filter((x) => x.selected)
+  const menu = (meal.final || aggregate(meal).filter((x) => x.selected))
     .map((x) => x.name)
     .join('、')
   return {
@@ -36,6 +35,14 @@ function archive(meal, who) {
 }
 function toggle(cart, id) {
   return cart.includes(id) ? cart.filter((i) => i !== id) : cart.concat(id)
+}
+function hasChanges(order, cart, note) {
+  if (!order) return cart.length > 0
+  return (
+    (order.note || '') !== note.trim() ||
+    order.items.length !== cart.length ||
+    order.items.some((item) => !cart.includes(item.id))
+  )
 }
 function aggregate({ orders, status, chosen }) {
   const list = []
@@ -64,6 +71,7 @@ function canAdvance(status, next) {
   return (status === 0 && next === 1) || (status === 1 && next === 2)
 }
 module.exports = {
+  hasChanges,
   day,
   calendar,
   archive,

@@ -1,8 +1,17 @@
 const { api, unique } = require('./api')
-const { toggle, aggregate, day, calendar } = require('../domain/meal')
+const {
+  toggle,
+  aggregate,
+  day,
+  calendar,
+  hasChanges
+} = require('../domain/meal')
 const { refreshWishes } = require('./wishes')
 const { render, fetchDishes } = require('./dishes')
 const { confirmAction } = require('./members')
+function now(page) {
+  return new Date(Date.now() + (page.clockOffset || 0))
+}
 function drafts() {
   const app = getApp()
   return app.drafts || (app.drafts = {})
@@ -15,15 +24,21 @@ function draft(p, patch) {
     version: s.orderVersion,
     ...patch
   }
+  const { cart, note } = drafts()[p.key]
+  const mine = s.orders.find((o) => o.uid === s.uid)
+  const dirty = hasChanges(mine, cart, note)
+  if (!dirty && !note.trim() && !cart.length) delete drafts()[p.key]
+  return dirty
 }
 async function sync(
   p,
   slot = p.data.slot,
   force = false,
-  selectedDate = p.data.date || getApp().mealDate
+  selectedDate = p.data.date || getApp().mealDate,
+  keepCart = false
 ) {
   const seq = (p.syncSeq = (p.syncSeq || 0) + 1)
-  const dates = calendar(selectedDate)
+  const dates = calendar(selectedDate, now(p))
   const date = dates.date,
     base = p.base,
     s = p.data
@@ -31,8 +46,11 @@ async function sync(
   if (p.closed || p.base !== base || seq !== p.syncSeq) return
   const stamp = new Date().toTimeString().slice(0, 8)
   const key = [s.uid, p.fid, date, slot, meal.id].join(':')
+  const roleLost = meal.role === 'member' && s.chef
+  if (roleLost) p.restrictRole(meal.role)
   if (
     !force &&
+    !roleLost &&
     key === p.key &&
     s.today === dates.today &&
     s.version === meal.version &&
@@ -44,7 +62,10 @@ async function sync(
   if (
     s.tab === 0 &&
     p.key &&
-    (key !== p.key || s.version !== meal.version || s.chef !== meal.chef)
+    (roleLost ||
+      key !== p.key ||
+      s.version !== meal.version ||
+      s.chef !== meal.chef)
   ) {
     await fetchDishes(p)
     if (p.closed || p.base !== base || seq !== p.syncSeq) return
@@ -76,6 +97,7 @@ async function sync(
     chosen: meal.final.map((x) => x.id)
   })
   for (const item of list) {
+    if (!status && meal.chef && item.currentName) item.name = item.currentName
     const prior = previous.find((x) => x.id === item.id && x.live)
     if (prior) item.selected = prior.selected
     item.namesText = item.names.join('、')
@@ -94,16 +116,19 @@ async function sync(
             ? '点单有更新，请复核'
             : ''
   p.key = key
+  const note = saved ? saved.note : mine ? mine.note : ''
   getApp().slot = slot
   getApp().mealDate = date
   render(p, {
+    ...(roleLost ? { ready: true } : {}),
     slot,
     ...dates,
     round: meal.round || 1,
     history: meal.history || [],
     historyCount: (meal.history || []).length,
     cart,
-    note: saved ? saved.note : mine ? mine.note : '',
+    note,
+    dirty: !status && s.tab === 0 && hasChanges(mine, cart, note),
     status,
     list,
     final: meal.final,
@@ -119,7 +144,14 @@ async function sync(
     error: '',
     chef: meal.chef,
     admin: meal.role === 'admin',
-    modal: ''
+    modal:
+      keepCart &&
+      same &&
+      !status &&
+      cart.length &&
+      s.orderVersion === meal.orderVersion
+        ? 'cart'
+        : ''
   })
   if (notice) wx.showToast({ title: notice, icon: 'none' })
 }
@@ -130,10 +162,19 @@ function submitted(p) {
 }
 async function reconcile(p, attempt) {
   const { date, slot, mealId } = p.data
+  if (calendar(date, now(p)).date !== date) {
+    delete getApp().attempts[p.key]
+    delete drafts()[p.key]
+    await sync(p, slot, true)
+    if (!p.closed)
+      wx.showToast({ title: '日期已变化，昨日点单未核实', icon: 'none' })
+    return true
+  }
   const meal = await api(p.base + '/meals/' + date + '/' + slot)
   if (p.closed) return true
   if (
     meal.id === mealId &&
+    meal.status === 'OPEN' &&
     meal.orderVersion === attempt.payload.orderVersion
   ) {
     attempt.unknown = false
@@ -165,7 +206,7 @@ async function reconcile(p, attempt) {
 }
 async function handle(p, a, v) {
   const s = p.data
-  if (!p.key || day() !== s.today) return sync(p, s.slot, true)
+  if (!p.key || day(now(p)) !== s.today) return sync(p, s.slot, true)
   if (a === 'date') return sync(p, s.slot, true, v)
   if (a === 'slot') return sync(p, Number(v))
   if (s.status && ['pick', 'submit', 'cancel', 'confirm', 'choose'].includes(a))
@@ -173,8 +214,8 @@ async function handle(p, a, v) {
   if (a === 'pick' && !s.status) {
     if (!s.dishes.some((d) => d.id === v && d.live)) return
     const cart = toggle(s.cart, v)
-    draft(p, { cart })
-    return render(p, { cart, modal: cart.length ? s.modal : '' })
+    const dirty = draft(p, { cart })
+    return render(p, { cart, dirty, modal: cart.length ? s.modal : '' })
   }
   if (a === 'choose' && s.chef && !s.status) {
     return p.setData({

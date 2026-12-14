@@ -1,5 +1,5 @@
 const { refreshWishes } = require('./wishes')
-const { api } = require('./api')
+const { api, unique } = require('./api')
 const categories = ['全部', '荤菜', '素菜', '汤羹', '主食']
 function render(page, patch = {}) {
   const { cart = [], dishes, cat } = Object.assign({}, page.data, patch)
@@ -36,7 +36,15 @@ async function fetchDishes(page) {
   for (const d of dishes) {
     if (page.closed || base !== page.base) return
     if (d.asset && !d.img) {
-      const img = await api(base + '/assets/' + d.asset)
+      let img
+      try {
+        img = await api(base + '/assets/' + d.asset)
+      } catch (e) {
+        // A missing thumbnail must not block the meal. Never swallow revoked access.
+        if (e.status === 404 || e.status >= 500) continue
+        if (e.offline) break
+        throw e
+      }
       if (page.closed || base !== page.base) return
       d.img = img.image
       for (const key of ['menu', 'dishes']) {
@@ -81,7 +89,15 @@ function action(page, a, v) {
 }
 async function save(page, form) {
   let { id, name, c, desc, time, asset, live, version, temp } = form
-  if (temp) {
+  if (!name?.trim()) throw new Error('请填写菜名')
+  const base = page.base
+  const attempt = page.dishAttempt || (page.dishAttempt = {})
+  if (temp !== attempt.temp) {
+    attempt.temp = temp
+    attempt.asset = null
+    attempt.uploadId = unique()
+  }
+  if (temp && !attempt.asset) {
     const image = await new Promise((resolve, reject) =>
       wx.getFileSystemManager().readFile({
         filePath: temp,
@@ -91,13 +107,32 @@ async function save(page, form) {
       })
     )
     if (image.length > 1400000) throw new Error('图片过大，请换小图')
-    asset = (await api(page.base + '/assets', 'POST', { image })).id
+    if (page.closed || page.base !== base) return
+    attempt.asset = (
+      await api(base + '/assets', 'POST', { image }, attempt.uploadId)
+    ).id
   }
-  await api(
-    page.base + '/dishes' + (id ? '/' + id : ''),
-    id ? 'PATCH' : 'POST',
-    { name, c, desc, time, asset, live, version, wishId: form.wishId }
-  )
+  if (page.closed || page.base !== base) return
+  if (temp) asset = attempt.asset
+  const path = base + '/dishes' + (id ? '/' + id : '')
+  const payload = {
+    name,
+    c,
+    desc,
+    time,
+    asset,
+    live,
+    version,
+    wishId: form.wishId
+  }
+  const signature = JSON.stringify([path, payload])
+  if (attempt.signature !== signature) {
+    attempt.signature = signature
+    attempt.requestId = unique()
+  }
+  await api(path, id ? 'PATCH' : 'POST', payload, attempt.requestId)
+  if (page.closed || page.base !== base) return
+  page.dishAttempt = null
   page.setData({ modal: '', error: '' })
   await fetchDishes(page)
   await refreshWishes(page)

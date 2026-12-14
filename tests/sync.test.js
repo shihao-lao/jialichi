@@ -82,6 +82,32 @@ test('无家庭、邀请申请、重新进入恢复待审，批准后进入点�
   await back.refresh()
   assert.deepEqual(f.paths, ['/pages/menu'])
 })
+test('C1 仅明确点击邀请按钮才分享邀请链接，撤销后停止使用', async () => {
+  const f = fixture(3)
+  f.profile.homes[0].role = 'chef'
+  let invites = []
+  f.respond = (o) => {
+    let data
+    if (o.url.endsWith('/members')) data = { members: [], pending: [], invites }
+    else if (o.url.endsWith('/invites')) {
+      invites = [{ id: 'i' }]
+      data = { id: 'i', token: 'code' }
+    } else if (o.method === 'DELETE') {
+      invites = []
+      data = { ok: true }
+    } else return false
+    o.success({ statusCode: 200, data: { data } })
+    return true
+  }
+  const { p } = f
+  await p.onLoad()
+  await p.click('invite')
+  const card = () => p.onShareAppMessage({ from: 'button' })
+  assert.equal(card().path, '/pages/family?invite=code')
+  assert.equal(p.onShareAppMessage({ from: 'menu' }).path, '/pages/menu')
+  await p.click('revoke', 'i')
+  assert.equal(card().path, '/pages/menu')
+})
 test('同名家庭分别申请，刷新仍展示当前邀请的审批结果', async () => {
   const f = fixture(3)
   f.profile.homes = []
@@ -123,6 +149,59 @@ test('新家庭空菜单、引导关闭、切换家庭清理草稿', async () =>
   assert.equal(f.p.data.note, '')
   assert.deepEqual(f.app.drafts, {})
 })
+test('D2 单张菜图读取失败显示默认图，仍能点菜，刷新时重试', async () => {
+  const f = fixture()
+  f.dishes[0].asset = 'photo'
+  let requests = 0
+  f.respond = (o) => {
+    if (!o.url.endsWith('/assets/photo')) return false
+    if (++requests === 1) o.success({ statusCode: 404, data: {} })
+    else o.success({ statusCode: 200, data: { data: { image: 'photo-data' } } })
+    return true
+  }
+  await f.p.onLoad()
+  assert.equal(f.p.data.ready, true)
+  assert.ok(!f.p.data.menu[0].img)
+  await f.p.click('pick', 'd')
+  assert.equal(f.p.data.pickedCount, 1)
+  await f.p.refresh(true)
+  assert.equal(f.p.data.menu[0].img, 'photo-data')
+  assert.equal(f.p.data.pickedCount, 1)
+})
+test('D2 大厨保存菜品响应丢失，重试沿用图片和菜品请求号', async () => {
+  const f = fixture(2)
+  const { p } = f
+  f.profile.homes[0].role = 'admin'
+  wx.getFileSystemManager = () => ({
+    readFile: ({ success }) => success({ data: 'jpeg' })
+  })
+  const uploads = [],
+    saves = []
+  f.respond = (o) => {
+    if (o.method !== 'POST') return false
+    const requestId = o.header['X-Request-Id']
+    if (o.url.endsWith('/assets')) {
+      uploads.push(requestId)
+      o.success({ statusCode: 200, data: { data: { id: 'photo' } } })
+    } else if (o.url.endsWith('/dishes')) {
+      saves.push(requestId)
+      if (saves.length === 1) o.fail()
+      else o.success({ statusCode: 200, data: { data: { id: 'soup' } } })
+    }
+    return true
+  }
+  await p.onLoad()
+  await p.click('edit')
+  Object.assign(p.data.form, { name: '汤', temp: '/tmp/photo.jpg' })
+  await p.click('store')
+  assert.equal(p.data.modal, 'dish')
+  assert.equal(p.data.form.name, '汤')
+  await p.click('store')
+  assert.equal(p.data.modal, '')
+  assert.equal(saves.length, 2)
+  assert.equal(new Set(saves).size, 1)
+  assert.equal(uploads.length, 1)
+})
 test('轮询慢时点击仍执行，弹窗保留，明天和新轮草稿隔离', async () => {
   const f = fixture(),
     p = f.p
@@ -159,6 +238,48 @@ test('轮询慢时点击仍执行，弹窗保留，明天和新轮草稿隔离',
   assert.equal(p.data.pickedCount, 0)
   assert.equal(p.data.note, '')
 })
+test('E1 已提交、修改留言和恢复原选择时草稿标记一致', async () => {
+  const f = fixture()
+  const { p } = f
+  f.meal.orders = [{ uid: 'u', name: '小满', note: '少糖', items: f.dishes }]
+  f.meal.orderVersion = 1
+  await p.onLoad()
+  assert.equal(p.data.dirty, false)
+  await p.click('open', 'cart')
+  const type = (value) =>
+    p.input({ currentTarget: { dataset: { k: 'note' } }, detail: { value } })
+  type('少盐')
+  assert.equal(p.data.dirty, true)
+  await p.refresh(true)
+  assert.equal(p.data.dirty, true)
+  type('少糖')
+  assert.equal(p.data.dirty, false)
+  await p.click('pick', 'd')
+  assert.equal(p.data.dirty, true)
+  assert.equal(p.data.mine, true)
+  await p.click('pick', 'd')
+  assert.equal(p.data.dirty, false)
+})
+test('T12 打开购物车时断网，恢复后立刻显示开饭并停止提交', async () => {
+  const { p, meal, dishes, calls } = fixture()
+  await p.onLoad()
+  await p.click('pick', 'd')
+  await p.click('open', 'cart')
+  p.network({ isConnected: false })
+  assert.match(p.data.error, /网络/)
+  Object.assign(meal, { status: 'READY', version: 3, final: dishes })
+  p.network({ isConnected: true })
+  await p.busy
+  assert.equal(p.data.phase, '开饭啦')
+  assert.equal(p.data.modal, '')
+  assert.equal(p.data.error, '')
+  assert.equal(p.data.pickedCount, 0)
+  await p.click('submit')
+  assert.equal(
+    calls.some((o) => o.method === 'PUT'),
+    false
+  )
+})
 test('提交断网，保留选择，恢复后先查再重试，双击只发一次且复用请求号', async () => {
   const f = fixture(),
     p = f.p
@@ -184,6 +305,56 @@ test('提交断网，保留选择，恢复后先查再重试，双击只发一�
   assert.equal(puts[0].header['X-Request-Id'], puts[1].header['X-Request-Id'])
   assert.deepEqual(f.paths, ['/pages/table'])
 })
+test('T06 断网中提交未送达，恢复时若已截止不再提示重试点单', async () => {
+  const f = fixture()
+  const { p } = f
+  await p.onLoad()
+  await p.click('pick', 'd')
+  await p.click('open', 'cart')
+  f.respond = (o) => {
+    o.fail()
+    return true
+  }
+  await p.click('submit')
+  f.respond = null
+  Object.assign(f.meal, { status: 'PREPARING', version: 2 })
+  await p.refresh(true)
+  assert.equal(p.data.phase, '准备中')
+  assert.equal(p.data.modal, '')
+  assert.deepEqual(f.app.attempts, {})
+  assert.equal(p.data.error, '')
+})
+test('T11 手机时钟不准时以服务端北京时间加载并切换预约，跨日保持实际日期', async () => {
+  const { p, profile, calls } = fixture()
+  profile.serverTime = Date.parse('2030-12-31T15:58:00Z')
+  await p.onLoad()
+  assert.equal(p.data.date, '2030-12-31')
+  assert.ok(calls.some((o) => o.url.endsWith('/meals/2030-12-31/2')))
+  await p.click('date', '2031-01-01')
+  await p.click('pick', 'd')
+  assert.equal(p.data.future, true)
+  profile.serverTime = Date.parse('2030-12-31T16:01:00Z')
+  await p.refresh(true)
+  assert.equal(p.data.date, '2031-01-01')
+  assert.equal(p.data.future, false)
+  assert.equal(p.data.pickedCount, 1)
+})
+test('T11 跨午夜后不再查询或重放上一天未核实的点单', async () => {
+  const f = fixture()
+  const { p } = f
+  await p.onLoad()
+  await p.click('pick', 'd')
+  const oldKey = p.key
+  f.app.attempts = { [oldKey]: { unknown: true } }
+  p.data.date = '2000-01-01'
+  f.meal.id = 'new-day'
+  await p.refresh(true)
+  assert.equal(p.data.date, calendar().today)
+  assert.equal(p.data.pickedCount, 0)
+  assert.equal(f.app.drafts[oldKey], undefined)
+  assert.equal(f.app.attempts[oldKey], undefined)
+  assert.ok(!f.calls.some((o) => o.url.includes('2000-01-01')))
+})
 test('提交成功但响应丢失，查到本人订单后直接进入餐桌', async () => {
   const f = fixture(),
     p = f.p
@@ -199,6 +370,28 @@ test('提交成功但响应丢失，查到本人订单后直接进入餐桌', as
   await p.click('submit')
   assert.deepEqual(f.paths, ['/pages/table'])
   assert.equal(f.calls.filter((o) => o.method === 'PUT').length, 1)
+})
+test('E4 菜品改名后，大厨复核的是确认时实际使用的新菜名', async () => {
+  const f = fixture(1)
+  f.meal.chef = true
+  f.meal.orders = [
+    {
+      uid: 'u',
+      name: '小满',
+      note: '',
+      items: [{ ...f.dishes[0], currentName: '番茄汤' }]
+    }
+  ]
+  let prompt
+  wx.showModal = ({ content, success }) => {
+    prompt = content
+    success({ confirm: false })
+  }
+  await f.p.onLoad()
+  await f.p.click('confirm')
+  assert.match(prompt, /番茄汤/)
+  assert.equal(f.p.data.orders[0].items[0].name, '汤')
+  assert.equal(f.p.data.list[0].name, '番茄汤')
 })
 test('大厨选择保留，降级刷新，移除才退出', async () => {
   const f = fixture(1),
@@ -227,6 +420,47 @@ test('大厨选择保留，降级刷新，移除才退出', async () => {
   assert.deepEqual(f.paths, ['/pages/family'])
 })
 
+test('T10 家庭权限丢失时，立即清掉缓存、输入文本和旧餐次信息', async () => {
+  const f = fixture()
+  const { p } = f
+  await p.onLoad()
+  await p.click('pick', 'd')
+  await p.click('suggest')
+  p.input({
+    currentTarget: { dataset: { k: 'wishNote' } },
+    detail: { value: '私人留言' }
+  })
+  f.profile.homes = []
+  await p.refresh()
+  assert.equal(p.data.wishNote, '')
+  assert.equal(p.data.mealId, '')
+  assert.equal(p.data.pickedCount, 0)
+  assert.deepEqual(f.app.drafts, {})
+  assert.equal(f.paths.at(-1), '/pages/family')
+})
+test('T13 厨师被降级后即使拉取菜单失败也不能继续看到他人的留言', async () => {
+  const f = fixture(1)
+  const { p } = f
+  f.profile.homes[0].role = 'chef'
+  f.meal.chef = true
+  f.meal.orders = [
+    { uid: 'other', name: '阿禾', note: '私人留言', items: f.dishes }
+  ]
+  await p.onLoad()
+  assert.equal(p.data.notes.length, 1)
+  f.profile.homes[0].role = 'member'
+  f.respond = (o) => {
+    if (!o.url.includes('/meals/')) return false
+    o.fail()
+    return true
+  }
+  await p.refresh(true)
+  assert.equal(p.data.chef, false)
+  assert.deepEqual(p.data.notes, [])
+  assert.deepEqual(p.data.list, [])
+  assert.deepEqual(p.data.orders, [])
+  assert.match(p.data.error, /网络/)
+})
 test('较晚返回的旧餐次和销毁后的请求不能更新页面', async () => {
   const f = fixture(1),
     p = f.p
