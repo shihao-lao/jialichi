@@ -41,9 +41,12 @@ export async function meals({ c, uid, fid, role, path, method, b }: Context) {
     const orders = (
       await c.query(
         `select o.uid,u.name,o.note,o.version,o.active,
- coalesce((select json_agg(json_build_object('id',i.dish_id,'name',i.name,'live',d.live) order by i.name) from order_items i join dishes d on d.id=i.dish_id and d.family_id=i.family_id where i.family_id=o.family_id and i.order_id=o.id),'[]') as items
+ coalesce((select json_agg(json_build_object('id',i.dish_id,'name',i.name,'live',d.live,
+   'currentName',case when $5 and d.live then d.name end) order by i.name)
+   from order_items i join dishes d on d.id=i.dish_id and d.family_id=i.family_id
+   where i.family_id=o.family_id and i.order_id=o.id),'[]') as items
  from orders o join users u on u.id=o.uid where o.family_id=$1 and o.meal_id=$2 and (o.uid=$3 or ($4 and o.active)) order by o.uid`,
-        [fid, meal.id, uid, chef]
+        [fid, meal.id, uid, chef, chef && meal.status === 'OPEN']
       )
     ).rows
     const mine = orders.find((o) => o.uid === uid)

@@ -1,27 +1,29 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { randomUUID } = require('node:crypto')
-test('PostgreSQL 家庭接口', { skip: !process.env.TEST_DB }, async (t) => {
+const { testDatabase } = require('../tools/test-db')
+const skip = process.env.TEST_DB !== '1'
+test('PostgreSQL 家庭接口', { skip }, async (t) => {
   const schema = 'test_' + randomUUID().replaceAll('-', '')
   const admin = new (require('pg').Pool)({
-    connectionString: process.env.DATABASE_URL
+    connectionString: testDatabase()
   })
   await admin.query('create schema ' + schema)
   process.env.PGOPTIONS = '-c search_path=' + schema
   const { pool, migrate } = require('../dist/db')
   const { createApi } = require('../dist/api')
-  await migrate()
   const logs = []
   t.mock.method(console, 'info', (line) => logs.push(JSON.parse(line)))
   const prefix = randomUUID()
   const server = createApi(async (code) => prefix + code)
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   t.after(async () => {
     server.close()
     await pool.end()
     await admin.query('drop schema ' + schema + ' cascade')
     await admin.end()
   })
+  await migrate()
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   async function call(
     token,
     path,
@@ -140,6 +142,7 @@ test('PostgreSQL 家庭接口', { skip: !process.env.TEST_DB }, async (t) => {
     'APPLICATION_CLOSED'
   )
   const joined = await call(b, '/me')
+  assert.ok(Math.abs(joined.serverTime - Date.now()) < 10000)
   assert.equal(joined.hasPending, false)
   assert.equal(joined.homes[0].canInvite, false)
   assert.equal(joined.homes[0].hasOtherMembers, true)
@@ -430,6 +433,9 @@ test('PostgreSQL 家庭接口', { skip: !process.env.TEST_DB }, async (t) => {
   await change(a, 'reopen', v)
   const open = await view(a)
   assert.equal(open.status, 'OPEN')
+  const original = open.orders.find((o) => o.uid === uid).items[0]
+  assert.equal(original.name, '红烧肉')
+  assert.equal(original.currentName, '换了名字')
   assert.equal(open.orders.length, 2)
   assert.equal(open.final.length, 0)
   await change(a, 'next', open.version, 409)
@@ -444,6 +450,7 @@ test('PostgreSQL 家庭接口', { skip: !process.env.TEST_DB }, async (t) => {
       ids: cart.ids
     })
   await reconfirm()
+  assert.equal((await view(a)).final[0].name, original.currentName)
   await change(a, 'reopen', (await view(a)).version)
   await reconfirm()
   await call(a, root + '/ready', 'POST')
@@ -557,6 +564,61 @@ test('PostgreSQL 家庭接口', { skip: !process.env.TEST_DB }, async (t) => {
   await call(b, '/sessions', 'DELETE')
   await call(b, '/me', 'GET', {}, 401, undefined, 'AUTH_REQUIRED')
   const hash = require('../dist/db').hash
+  await t.test('T03 先转让再退出，加入另一家后不再具有原厨师权限', async () => {
+    const cook = await auth('transfer-cook')
+    const successor = await auth('successor')
+    const base =
+      '/families/' +
+      (await call(cook, '/families', 'POST', { name: '旧家' })).id
+    const cookId = (await call(cook, '/me')).uid
+    const nextId = (await call(successor, '/me')).uid
+    const link = await call(cook, base + '/invites', 'POST')
+    const join = await call(successor, '/join-requests', 'POST', {
+      token: link.token,
+      apply: true
+    })
+    await call(cook, base + '/join-requests/' + join.id, 'PATCH', {
+      approve: true
+    })
+    const leave = (status) =>
+      call(
+        cook,
+        base + '/members/' + cookId,
+        'PATCH',
+        { role: 'remove' },
+        status
+      )
+    await leave(409)
+    await applyOther(cook, 409)
+    await call(cook, base + '/members/' + nextId, 'PATCH', {
+      role: 'admin'
+    })
+    assert.equal((await call(successor, base)).role, 'admin')
+    assert.equal((await call(cook, base)).role, 'chef')
+    await leave(200)
+    await call(cook, base + '/dishes', 'GET', {}, 403, undefined, 'NOT_MEMBER')
+    await call(
+      cook,
+      '/join-requests',
+      'POST',
+      { token: link.token },
+      404,
+      undefined,
+      'INVITE_REVOKED'
+    )
+    const newRequest = await applyOther(cook)
+    await call(owner, otherBase + '/join-requests/' + newRequest.id, 'PATCH', {
+      approve: true
+    })
+    assert.equal((await call(cook, otherBase)).role, 'member')
+    await call(
+      cook,
+      otherBase + '/dishes',
+      'POST',
+      { name: '汤', c: 3, live: true },
+      403
+    )
+  })
   await pool.query(
     "update sessions set expires=now()-interval '1 second' where hash=$1",
     [hash(late)]

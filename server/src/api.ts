@@ -33,7 +33,7 @@ async function route(ctx: Context) {
     const profile = (
       await c.query(
         `
-      select u.id as uid,u.name,
+      select u.id as uid,u.name, floor(extract(epoch from clock_timestamp())*1000)::float8 as "serverTime",
       coalesce((select json_agg(json_build_object('id',f.id,'name',f.name,'role',m.role,
         'canInvite',m.role<>'member',
         'hasOtherMembers',exists(select 1 from family_members x where x.family_id=f.id and x.uid<>u.id),

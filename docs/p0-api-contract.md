@@ -5,7 +5,7 @@
 ## 首次进入
 
 1. POST /sessions 提交 `{"code":"微信临时码","name":"小满"}`，name 可省略。返回 data 中的 token、uid，会话有效期 7 天。DELETE /sessions 注销当前用户全部会话。邀请参数由客户端跨登录保留，登录本身不入家。
-2. GET /me 读取同一数据库快照。原有 uid、name、homes 保留，新增 hasPending 和 applications，只返回本人申请。没有用户 ID 查询参数。先检查邀请入口，否则有 homes 进入家庭，无家庭且 hasPending 展示等待页，其余显示创建或接受邀请。权限丢失后清理旧家庭视图并重查。
+2. GET /me 读取同一数据库快照。原有 uid、name、homes 保留，新增 hasPending 和 applications，只返回本人申请。serverTime 是数据库 Unix 时间戳（毫秒，例如 1797177600000），用于校准手机时钟并按北京时间选择餐次。旧接口缺少该字段时沿用手机时间。没有用户 ID 查询参数。先检查邀请入口，否则有 homes 进入家庭，无家庭且 hasPending 展示等待页，其余显示创建或接受邀请。权限丢失后清理旧家庭视图并重查。
 3. 迁移 007 限制每人同时最多一个家庭，homes 保持数组。旧环境如有多条，按 id 区分，不能合并权限。plan.md T03 的多家庭前提已被单家庭规则替代，现验证跨家拒绝和离家后换家。升级旧库前先核对重复 uid，不能自动删除成员。
 4. POST /families 提交 `{"name":"家里吃"}` 返回 id、name，创建者为 admin。建家或加入后其他待审申请失效。PATCH /me 修改 name。GET F 返回 id、role。homes 每项新增 hasDishes（含下架）、hasLiveDishes、hasOtherMembers、canInvite。admin 和 chef 可邀请，只有 admin 能审批和分配角色。
 
@@ -43,6 +43,8 @@ GET F/members 返回 members、pending（仅管理员）、invites（仅厨师�
 - GET F/meals/{YYYY-MM-DD}/{slot} 首次创建第 1 轮，0/1/2 对应早午晚。北京时间今天和明天可读写，新增 today、tomorrow、role。历史限同日同餐前几轮。家人仅见本人点单和公开最终菜单，厨师含管理员可见全部有效点单及留言。
 - 前台每 5 秒查一次，恢复前台或网络时立即刷新。按 uid、家庭、日期、餐次、餐次 id 隔离缓存，丢弃过时响应。比较 id、version、角色和日期。点单、撤回、状态转换会提高 version，菜品、成员、昵称变化也会更新当前轮版本，包括已确认和已开饭餐次。新轮 id 改变，版本可从 0 开始。家庭页及意向列表需单独刷新。10 秒为双机待验目标。
 - OPEN 点单中，PREPARING 已确认，READY 已开饭。确认与点单串行，先提交则旧确认需复核，先确认则拒绝后到点单。确认保存菜名快照。明天可确认，当天才可开饭。
+
+orders[].items[].name 保留提交时的菜名。点单中的厨师可见上架菜品的 currentName，用于确认前核对实际将制作的菜名，其他情况为 null。确认后始终以 final 为准。
 
 餐次 data 示例
 
