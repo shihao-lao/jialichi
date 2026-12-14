@@ -1,6 +1,7 @@
 const { api, unique } = require('./api')
 const { toggle, aggregate, day, calendar } = require('../domain/meal')
-const { render } = require('./dishes')
+const { refreshWishes } = require('./wishes')
+const { render, fetchDishes } = require('./dishes')
 const { confirmAction } = require('./members')
 function drafts() {
   const app = getApp()
@@ -21,12 +22,13 @@ async function sync(
   force = false,
   selectedDate = p.data.date || getApp().mealDate
 ) {
+  const seq = (p.syncSeq = (p.syncSeq || 0) + 1)
   const dates = calendar(selectedDate)
   const date = dates.date,
     base = p.base,
     s = p.data
   const meal = await api(base + '/meals/' + date + '/' + slot)
-  if (p.closed || p.base !== base) return
+  if (p.closed || p.base !== base || seq !== p.syncSeq) return
   const stamp = new Date().toTimeString().slice(0, 8)
   const key = [s.uid, p.fid, date, slot, meal.id].join(':')
   if (
@@ -39,29 +41,58 @@ async function sync(
     p.setData({ stamp, error: '' })
     return
   }
+  if (
+    s.tab === 0 &&
+    p.key &&
+    (key !== p.key || s.version !== meal.version || s.chef !== meal.chef)
+  ) {
+    await fetchDishes(p)
+    if (p.closed || p.base !== base || seq !== p.syncSeq) return
+    await refreshWishes(p)
+    if (p.closed || p.base !== base || seq !== p.syncSeq) return
+  }
   const status = ['OPEN', 'PREPARING', 'READY'].indexOf(meal.status)
   const mine = meal.orders.find((o) => o.uid === s.uid)
   const choice = drafts()[key]
   if (status || (choice && choice.version !== meal.orderVersion))
     delete drafts()[key]
   const saved = drafts()[key]
+  const available = new Set(s.dishes.filter((d) => d.live).map((d) => d.id))
   const cart = status
     ? []
     : saved
-      ? saved.cart
+      ? saved.cart.filter((id) => available.has(id))
       : mine
         ? mine.items.filter((x) => x.live).map((x) => x.id)
         : []
+  const removed = saved && s.tab === 0 && saved.cart.length !== cart.length
+  if (saved && s.tab === 0) saved.cart = cart
+  const same = p.key === key
+  const previous =
+    same && !status && s.chef && meal.chef && !s.status ? s.list : []
   const list = aggregate({
     orders: meal.orders,
     status,
     chosen: meal.final.map((x) => x.id)
   })
   for (const item of list) {
+    const prior = previous.find((x) => x.id === item.id && x.live)
+    if (prior) item.selected = prior.selected
     item.namesText = item.names.join('、')
     if (!status && !item.live) item.selected = false
   }
   const changed = p.key === key && s.version !== meal.version
+  const notice = removed
+    ? '部分菜品已下架，请核对'
+    : same && status && !s.status
+      ? '本轮已截止，请查看餐桌'
+      : same && !status && s.status
+        ? '已重新开放点单'
+        : !same && p.key && s.date === date && slot === s.slot
+          ? '新一轮已开始'
+          : changed && !force
+            ? '点单有更新，请复核'
+            : ''
   p.key = key
   getApp().slot = slot
   getApp().mealDate = date
@@ -87,20 +118,63 @@ async function sync(
     stamp,
     error: '',
     chef: meal.chef,
+    admin: meal.role === 'admin',
     modal: ''
   })
-  if (changed && !force)
-    wx.showToast({ title: '点单有更新，请复核', icon: 'none' })
+  if (notice) wx.showToast({ title: notice, icon: 'none' })
+}
+function submitted(p) {
+  if (p.closed) return
+  getApp().receipt = { id: p.data.mealId, round: p.data.round }
+  return wx.redirectTo({ url: '/pages/table' })
+}
+async function reconcile(p, attempt) {
+  const { date, slot, mealId } = p.data
+  const meal = await api(p.base + '/meals/' + date + '/' + slot)
+  if (p.closed) return true
+  if (
+    meal.id === mealId &&
+    meal.orderVersion === attempt.payload.orderVersion
+  ) {
+    attempt.unknown = false
+    return false
+  }
+  const mine = meal.orders.find((o) => o.uid === p.data.uid)
+  const { note, ids } = attempt.payload
+  const matched =
+    meal.id === mealId &&
+    meal.orderVersion === attempt.payload.orderVersion + 1 &&
+    (attempt.cancel
+      ? !mine
+      : mine &&
+        mine.note === note &&
+        mine.items.length === ids.length &&
+        mine.items.every((i) => ids.includes(i.id)))
+  delete getApp().attempts[p.key]
+  if (matched && !attempt.cancel) {
+    delete drafts()[p.key]
+    submitted(p)
+  } else {
+    await sync(p, slot, true)
+    wx.showToast({
+      title: matched ? '已撤单' : '点单已更新，请核对',
+      icon: 'none'
+    })
+  }
+  return true
 }
 async function handle(p, a, v) {
   const s = p.data
   if (!p.key || day() !== s.today) return sync(p, s.slot, true)
   if (a === 'date') return sync(p, s.slot, true, v)
   if (a === 'slot') return sync(p, Number(v))
+  if (s.status && ['pick', 'submit', 'cancel', 'confirm', 'choose'].includes(a))
+    return
   if (a === 'pick' && !s.status) {
+    if (!s.dishes.some((d) => d.id === v && d.live)) return
     const cart = toggle(s.cart, v)
     draft(p, { cart })
-    return render(p, { cart })
+    return render(p, { cart, modal: cart.length ? s.modal : '' })
   }
   if (a === 'choose' && s.chef && !s.status) {
     return p.setData({
@@ -118,24 +192,47 @@ async function handle(p, a, v) {
     const cancel = a === 'cancel'
     if (cancel && !(await confirmAction('撤回本餐点单？'))) return
     if (!cancel && !s.picked.length) return
-    const payload = {
-      ids: s.picked.map((x) => x.id),
-      note: s.note,
-      orderVersion: s.orderVersion
-    }
+    const payload = cancel
+      ? { orderVersion: s.orderVersion }
+      : {
+          ids: s.picked.map((x) => x.id),
+          note: s.note.trim(),
+          orderVersion: s.orderVersion
+        }
+    const app = getApp()
+    const attempts = app.attempts || (app.attempts = {})
+    const pending = attempts[p.key]
+    if (pending?.unknown && (await reconcile(p, pending))) return
     const signature = JSON.stringify([p.key, a, payload])
-    if (p.signature !== signature) {
-      p.signature = signature
-      p.request = unique()
+    if (pending?.signature !== signature)
+      attempts[p.key] = { signature, payload, cancel, id: unique() }
+    const attempt = attempts[p.key]
+    try {
+      await api(
+        root + '/orders/me',
+        cancel ? 'DELETE' : 'PUT',
+        payload,
+        attempt.id
+      )
+    } catch (e) {
+      if (e.offline || e.status >= 500) {
+        attempt.unknown = true
+        if (await reconcile(p, attempt)) return
+        throw new Error('尚未收到点单，请重试')
+      }
+      if (e.status !== 409 && e.status !== 422) throw e
+      await sync(p, s.slot, true)
+      if (!p.closed)
+        wx.showToast({
+          title:
+            e.status === 422 ? '菜品已变化，请重新选菜' : '点单已变化，请核对',
+          icon: 'none'
+        })
+      return
     }
-    await api(
-      root + '/orders/me',
-      cancel ? 'DELETE' : 'PUT',
-      payload,
-      p.request
-    )
     delete drafts()[p.key]
-    if (!cancel) return wx.redirectTo({ url: '/pages/table' })
+    delete attempts[p.key]
+    if (!cancel) return submitted(p)
   } else if (a === 'confirm') {
     const selected = s.list.filter((x) => x.selected)
     if (!selected.length) throw new Error('至少选一道菜')
@@ -152,5 +249,13 @@ async function handle(p, a, v) {
   } else if (a === 'done')
     await api(root + '/ready', 'POST', { mealVersion: s.version })
   await sync(p, s.slot, true)
+  const title = {
+    done: '已开饭',
+    next: '已开启新一轮',
+    reopen: '已重新开放点单',
+    confirm: '菜单已确认',
+    cancel: '已撤单'
+  }[a]
+  if (title && !p.closed) wx.showToast({ title, icon: 'none' })
 }
-module.exports = { draft, sync, handle }
+module.exports = { draft, sync, handle, reconcile }

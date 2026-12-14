@@ -24,10 +24,18 @@ async function fetchDishes(page) {
   const base = page.base
   const dishes = await api(base + '/dishes')
   if (page.closed || page.base !== base) return
+  const images = new Map(
+    page.data.dishes
+      .filter((d) => d.asset && d.img)
+      .map((d) => [d.asset, d.img])
+  )
+  for (const d of dishes) {
+    if (images.has(d.asset)) d.img = images.get(d.asset)
+  }
   render(page, { dishes })
   for (const d of dishes) {
     if (page.closed || base !== page.base) return
-    if (d.asset) {
+    if (d.asset && !d.img) {
       const img = await api(base + '/assets/' + d.asset)
       if (page.closed || base !== page.base) return
       d.img = img.image

@@ -14,17 +14,35 @@ async function members(page, a, v) {
   if (a === 'nickname') await api('/me', 'PATCH', { name: page.data.nickname })
   else if (a === 'invite') {
     const result = await api(base + '/invites', 'POST')
-    page.setData({ shareToken: result.token })
+    page.setData({ shareToken: result.token, shareId: result.id })
   } else if (a === 'apply' || a === 'inspect') {
-    const invite = await api('/join-requests', 'POST', {
-      token: page.query.invite,
-      apply: a === 'apply'
-    })
+    const token = page.query.invite
+    let invite
+    try {
+      invite = await api('/join-requests', 'POST', {
+        token,
+        apply: a === 'apply'
+      })
+    } catch (e) {
+      if (![400, 404, 409].includes(e.status)) throw e
+      page.query.invite = ''
+      page.setData({
+        invite: null,
+        inviteError:
+          {
+            INVITE_REVOKED: '邀请已撤销，请家人重新分享。',
+            INVITE_EXPIRED: '邀请已过期，请家人重新分享。',
+            HAS_FAMILY: '请先退出当前家庭，再加入其他家庭。'
+          }[e.errorCode] || '邀请无效，请家人重新分享。'
+      })
+      return
+    }
+    if (page.closed) return
     if (invite.joined) {
-      wx.setStorageSync('active', invite.id)
       return wx.redirectTo({ url: '/pages/menu' })
     }
-    page.setData({ invite })
+    if (invite.state === 'pending') page.query.invite = ''
+    page.setData({ invite, inviteError: '' })
     return
   } else if (a === 'revoke') {
     await api(base + '/invites/' + v, 'DELETE')
