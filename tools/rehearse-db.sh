@@ -49,6 +49,20 @@ verify() {
 }
 verify from_006 6 0
 pg_dump -Fc -f before.dump from_006
+# Verify that a legacy multi-family account blocks 007 without losing data.
+createdb conflicting
+pg_restore --exit-on-error -d conflicting before.dump
+sql conflicting <<'SQL'
+insert into families(name) values('other');
+insert into family_members select f.id,u.id,'member' from families f,users u where f.name='other';
+SQL
+if psql -X -v ON_ERROR_STOP=1 -1 -d conflicting -f /migrations/007.sql 2>conflict.log; then
+  echo 'Unexpected success migrating duplicate memberships' >&2
+  exit 1
+fi
+grep -q 'one_family_per_user' conflict.log
+test "$(echo 'select count(*) from family_members;' | sql conflicting)" = 2
+verify conflicting 6 0
 apply_migration 007
 verify from_006 7 1
 pg_dump -Fc -f after.dump from_006

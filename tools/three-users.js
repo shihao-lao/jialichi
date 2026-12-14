@@ -1,13 +1,10 @@
 const assert = require('node:assert/strict'),
   { randomUUID } = require('node:crypto')
 ;(async () => {
-  assert.ok(
-    process.env.TEST_DB === '1' && process.env.DATABASE_URL,
-    '需要独立测试库和 TEST_DB=1'
-  )
+  const { testDatabase } = require('./test-db')
   const schema = 'test_' + randomUUID().replaceAll('-', '')
   const db = new (require('pg').Pool)({
-    connectionString: process.env.DATABASE_URL
+    connectionString: testDatabase()
   })
   await db.query('create schema ' + schema)
   process.env.PGOPTIONS = '-c search_path=' + schema

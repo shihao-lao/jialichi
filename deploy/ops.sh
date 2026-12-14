@@ -25,6 +25,13 @@ case "${1:-}" in
       [ "$current" -gt 0 ] || { echo "Empty database. Verify volume." >&2; exit 1; }
       dc exec -T db psql -X -U jlc -d jialichi -c 'select name from migrations order by name'
       backup
+      # 007 adds a unique membership constraint. Keep the previous API running
+      # until conflicting legacy memberships have been resolved by their owners.
+      conflicts=$(dc exec -T db psql -XAt -v ON_ERROR_STOP=1 -U jlc -d jialichi -c 'select count(*) from (select uid from family_members group by uid having count(*) > 1) duplicates')
+      if [ "$conflicts" != 0 ]; then
+        echo "Upgrade stopped: $conflicts users belong to multiple families. Resolve memberships before migration 007." >&2
+        exit 1
+      fi
     fi
     dc up -d --no-build --wait
     dc ps ;;

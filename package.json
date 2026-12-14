@@ -7,8 +7,9 @@
     "preview": "node tools/preview.js && node tools/test.js",
     "build": "tsc",
     "start": "node --env-file=.env dist/main.js",
-    "integration": "tsc && node --env-file=.env --test tests/api.test.js",
-    "release": "node --env-file=.env tools/release.js"
+    "integration": "node --env-file=.env -e \"require('./tools/test-db').testDatabase()\" && tsc && node --env-file=.env --test tests/api.test.js",
+    "release": "node --env-file=.env tools/release.js",
+    "rehearse": "tsc && node --env-file=.env tools/rehearse-api.js"
   },
   "prettier": {
     "singleQuote": true,
