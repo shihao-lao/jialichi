@@ -86,6 +86,7 @@ function Page(p) {
           'wishName',
           'wishNote',
           'note',
+          'dirty',
           'newHome',
           'form.name',
           'form.desc',

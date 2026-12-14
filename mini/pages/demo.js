@@ -1,6 +1,7 @@
 const { categories, load, persist } = require('../services/local')
 const {
   day,
+  hasChanges,
   calendar,
   archive,
   toggle,
@@ -50,7 +51,8 @@ module.exports = () => ({
       s.who === 2 ? m.orders : m.orders.filter((o) => o.uid === 'demo-' + s.who)
     const list = aggregate({ ...m, orders })
     const final = m.status
-      ? aggregate(m)
+      ? m.final ||
+        aggregate(m)
           .filter((row) => row.selected)
           .map(({ id, name }) => ({ id, name }))
       : []
@@ -66,7 +68,9 @@ module.exports = () => ({
       patch.note = s.note = mine.note
     }
     for (const row of list) {
-      row.live = h.dishes.some((d) => d.id === row.id && d.live)
+      const dish = h.dishes.find((d) => d.id === row.id && d.live)
+      row.live = !!dish
+      if (!m.status && dish && s.who === 2) row.name = dish.name
       if (!m.status && !row.live) row.selected = false
     }
     const dishes = h.dishes.map((d) => ({
@@ -104,6 +108,13 @@ module.exports = () => ({
       status: m.status,
       phase: ['点单中', '准备中', '开饭啦'][m.status],
       mine: !!mine,
+      dirty:
+        !m.status &&
+        hasChanges(
+          mine,
+          picked.map((d) => d.id),
+          s.note
+        ),
       picked,
       pickedCount: picked.length,
       menuCount: menu.length,
@@ -128,6 +139,15 @@ module.exports = () => ({
     wx.showToast({ title, icon: 'none' })
   },
   input(e) {
+    if (e.currentTarget.dataset.k === 'note') {
+      const mine = this.data.orders.find(
+        (o) => o.uid === 'demo-' + this.data.who
+      )
+      return this.setData({
+        note: e.detail.value,
+        dirty: hasChanges(mine, this.data.cart, e.detail.value)
+      })
+    }
     this.setData({ [e.currentTarget.dataset.k]: e.detail.value })
   },
   tap(e) {
@@ -254,7 +274,10 @@ module.exports = () => ({
         })
       case 'confirm':
         if (!canAdvance(s.status, 1)) return
-        this.m.chosen = s.list.filter((x) => x.selected).map((x) => x.id)
+        this.m.final = s.list
+          .filter((x) => x.selected && x.live)
+          .map(({ id, name }) => ({ id, name }))
+        this.m.chosen = this.m.final.map((x) => x.id)
         if (!this.m.chosen.length) return this.tip('至少选一道菜')
         this.m.status = 1
         return this.save()
@@ -262,6 +285,7 @@ module.exports = () => ({
         if (!this.m.status) return
         this.m.status = 0
         this.m.chosen = []
+        delete this.m.final
         return this.save({ ...reset, restoreOrder: true })
       case 'next': {
         if (this.m.status !== 2) return

@@ -20,6 +20,11 @@ const auto = require('miniprogram-automator'),
     p = await app.reLaunch('/pages/kitchen')
     await p.waitFor(500)
     assert.equal(await p.data('home'), '验收厨房')
+    assert.equal(
+      await p.data('dirty'),
+      false,
+      '请重新编译，当前模拟器未加载带有草稿标记的版本'
+    )
     async function tap(sel, i = 0, nav = false) {
       await p.waitFor(sel, 3500)
       const el = (await p.$$(sel))[i]
@@ -68,6 +73,7 @@ const auto = require('miniprogram-automator'),
     assert.match(await (await p.$('.app')).text(), /2 人想吃/)
     await tap('.btn')
     assert.equal(await p.data('status'), 0)
+    assert.match(await (await p.$('.sheet')).text(), /红烧肉/)
     await tap('.sheet .btn')
     assert.equal(await p.data('status'), 1)
     await tap('.btn')

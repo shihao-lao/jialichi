@@ -17,6 +17,7 @@
 <view class="dismiss" bindtap="tap" data-a="open" data-v="">取消</view></block>
 <block wx:if="{{!online&&modal==='confirm'}}">
 <view class="heading">确认菜单？</view>
+<block wx:for="{{list}}" wx:key="id"><view wx:if="{{item.selected&&item.live}}" class="line">{{item.name}}</view></block>
 <view class="hint">确认后将停止本轮点单。</view>
 <view class="btn" bindtap="tap" data-a="confirm" data-v="0">确认制作</view>
 <view class="dismiss" bindtap="tap" data-a="open" data-v="">再看看</view></block>
@@ -28,7 +29,7 @@
 <block wx:if="{{modal==='cart'}}"><view class="heading">{{dateLabel}}{{slots[slot]}} · 第{{round}}轮 · {{online?display:people[who]}}</view>
 <view wx:for="{{picked}}" wx:key="id" class="row line" bindtap="tap" data-a="pick" data-v="{{item.id}}">{{item.name}}<view class="muted">移除</view></view>
 <input disabled="{{submitting}}" maxlength="120" placeholder="给大厨留言，比如少放辣" value="{{note}}" data-k="note" bindinput="input"/>
-<view wx:if="{{pickedCount}}" class="btn" bindtap="tap" data-a="submit" data-v="0">{{submitting?'正在提交…':mine?'替换本餐点单':'提交点单'}}</view></block>
+<view wx:if="{{pickedCount}}" class="btn" bindtap="tap" data-a="submit" data-v="0">{{submitting?'正在提交…':mine?'更新我的点单':'提交点单'}}</view></block>
 <block wx:if="{{online&&!hasFamily&&modal==='families'}}"><view class="heading">创建家庭</view>
 <view class="hint">每人只能加入一个家庭。创建后，其他入家申请将失效。</view>
 <input placeholder="输入新家庭名称" maxlength="12" data-k="newHome" bindinput="input"/><view class="btn" bindtap="tap" data-a="create" data-v="0">创建家庭</view></block>

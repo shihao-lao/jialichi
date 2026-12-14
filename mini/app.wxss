@@ -14,6 +14,17 @@ page {
 }
 .top {
   margin-bottom: 22rpx;
+  gap: 16rpx;
+}
+.top .title, .top .user, .grow {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.top .user {
+  max-width: 43%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .title,
 .heading {
@@ -140,8 +151,10 @@ page {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 68rpx;
-  height: 68rpx;
+  width: 44px;
+  height: 44px;
+  box-sizing: border-box;
+  flex-shrink: 0;
   background: #fff2e7;
   border: 2rpx solid #efb18a;
   align-self: flex-end;
@@ -188,6 +201,17 @@ page {
   margin: 24rpx 0;
   font-size: 30rpx;
 }
+.btn, .slot, .day-option, .pill, .close, .history-link, .dismiss {
+  min-height: 44px;
+  min-width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+.navitem { min-height: 44px; }
+.cats { flex-wrap: wrap; gap: 8rpx; }
+.pic, .small { flex-shrink: 0; }
 .bar,
 .nav,
 .sheet,
@@ -331,7 +355,7 @@ input {
 
 .app { padding-bottom: calc(320rpx + env(safe-area-inset-bottom)); }
 .nav { z-index: 3; }
-.bar { z-index: 4; bottom: calc(152rpx + env(safe-area-inset-bottom)); }
+.bar { z-index: 4; bottom: calc(max(152rpx, 66px) + env(safe-area-inset-bottom)); }
 .mask { z-index: 5; }
 .sheet { z-index: 6; box-sizing: border-box; overflow-y: auto; }
 .sheet .btn { position: sticky; bottom: 0; }

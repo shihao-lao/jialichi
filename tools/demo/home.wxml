@@ -16,7 +16,7 @@
 <view wx:for="{{wishes}}" wx:key="id" class="line row"><view>{{item.name}}</view><view class="green">{{item.state==='pending'?'等大厨回复':item.state==='declined'?'暂不安排':item.live?'已上架，可点菜':'已下架'}}</view></view></view>
 <view wx:if="{{status}}" class="hint row" bindtap="tap" data-a="tab" data-v="1">
 <view>{{chef?(status===2?'已开饭，可重新开放或开新一轮':'已确认，可重新开放点单'):'本轮已截止，可查看菜单'}}</view><view class="green">去餐桌 ›</view></view>
-<view wx:if="{{mine&&!status}}" class="hint">已点过菜，重新提交会替换本餐选择</view>
+<view wx:if="{{mine&&!status}}" class="hint">{{!dirty?'点单已提交，可在截止前修改':picked.length?'修改尚未提交，原点单仍有效':'原点单仍有效，如需撤单请前往餐桌'}}</view>
 <view wx:for="{{menu}}" wx:key="id" class="row card {{item.picked&&!status?'picked-card':''}}">
 <image class="pic" mode="aspectFill" src="{{item.img||'/assets/pot.svg'}}"/>
 <view class="grow"><view class="name">{{item.name}}</view><view class="muted">{{item.desc||'家常好味道'}}</view><view class="tag">{{item.kind}}　{{item.time?item.time+' 分钟':''}}</view></view>
@@ -24,7 +24,7 @@
 </view>
 <view wx:if="{{!menu.length}}" class="empty">{{cat?'这个分类还没有菜':chef?'菜单还空着，先上传你的拿手菜吧':'大厨还没上架菜品，可以先提个意向'}}
 <view wx:if="{{chef}}" class="btn" bindtap="tap" data-a="tab" data-v="2">去厨房上传菜品</view></view>
-<view wx:if="{{picked.length}}" class="bar row"><view>已选 {{picked.length}} 道菜</view><view class="btn" bindtap="tap" data-a="open" data-v="cart">查看并提交 →</view></view>
+<view wx:if="{{picked.length}}" class="bar row"><view>{{dirty?'未提交':'已提交'}} · {{picked.length}} 道菜</view><view class="btn" bindtap="tap" data-a="open" data-v="cart">{{mine?'查看并修改':'查看并提交'}} →</view></view>
 </block>
 <block wx:if="{{tab===1}}">
 <view class="heading">{{dateLabel}}{{slots[slot]}} {{!chef?'· 我的点单':'· '+orderCount+' 人点单'}}</view>
@@ -35,7 +35,7 @@
 <view wx:if="{{chef&&!status&&orders.length}}" class="hint">点击菜品选择要做的菜，确认后截止点单</view>
 <view wx:for="{{list}}" wx:key="id" class="card row" bindtap="tap" data-a="choose" data-v="{{item.id}}"><view><view class="name">{{item.name}}</view><view class="muted">{{item.names}} · {{item.names.length}} 人想吃</view></view><view wx:if="{{!status&&chef&&item.live}}" class="decision {{item.selected?'accepted':''}}">{{item.selected?'已选 · 取消选择':'未选 · 做这道'}}</view><view wx:if="{{status||!chef||!item.live}}" class="decision {{status&&item.selected?'accepted':''}}">{{!status&&!item.live?'已下架':item.selected?(status?'已采纳':'待确认'):'这次不做'}}</view></view>
 <view wx:for="{{notes}}" wx:key="name" class="hint">{{item.name}} 留言　{{item.note}}</view>
-<view wx:if="{{chef&&orders.length&&status!==2&&!(future&&status===1)}}" class="btn" bindtap="tap" data-a="{{status?'done':'confirm'}}" data-v="0">{{status?'开饭啦！':'确认菜单'}}</view>
+<view wx:if="{{chef&&orders.length&&status!==2&&!(future&&status===1)}}" class="btn" bindtap="tap" data-a="{{status?'done':'open'}}" data-v="{{status?0:'confirm'}}">{{status?'开饭啦！':'确认菜单'}}</view>
 <view wx:if="{{future&&status===1}}" class="hint">明天的菜单已确认，到用餐当天就能开饭。</view>
 <view wx:if="{{chef&&status}}" class="round-box">
 <view class="row round-action" bindtap="tap" data-a="open" data-v="reopen"><view>重新开放点单<view class="muted">保留本轮点单，允许家人加菜或修改</view></view><view class="green">›</view></view>
@@ -64,6 +64,12 @@
 <block wx:if="{{modal}}">
 <view class="mask" bindtap="tap" data-a="open" data-v=""></view>
 <view class="sheet"><view class="close" bindtap="tap" data-a="open" data-v="">×</view>
+<block wx:if="{{modal==='confirm'}}">
+<view class="heading">确认菜单？</view>
+<block wx:for="{{list}}" wx:key="id"><view wx:if="{{item.selected&&item.live}}" class="line">{{item.name}}</view></block>
+<view class="hint">确认后将停止本轮点单。</view>
+<view class="btn" bindtap="tap" data-a="confirm" data-v="0">确认制作</view>
+<view class="dismiss" bindtap="tap" data-a="open" data-v="">再看看</view></block>
 <block wx:if="{{modal==='history'}}">
 <view class="heading">{{dateLabel}}{{slots[slot]}} · 历史记录</view>
 <view wx:for="{{history}}" wx:key="round" class="line"><view class="name">第{{item.round}}轮 · 已开饭</view>
@@ -83,7 +89,7 @@
 <block wx:if="{{modal==='cart'}}"><view class="heading">{{dateLabel}}{{slots[slot]}} · 第{{round}}轮 · {{people[who]}}</view>
 <view wx:for="{{picked}}" wx:key="id" class="row line" bindtap="tap" data-a="pick" data-v="{{item.id}}">{{item.name}}<view class="muted">移除</view></view>
 <input maxlength="120" placeholder="给大厨留言，比如少放辣" value="{{note}}" data-k="note" bindinput="input"/>
-<view wx:if="{{picked.length}}" class="btn" bindtap="tap" data-a="submit" data-v="0">{{mine?'替换本餐点单':'提交点单'}}</view></block>
+<view wx:if="{{picked.length}}" class="btn" bindtap="tap" data-a="submit" data-v="0">{{mine?'更新我的点单':'提交点单'}}</view></block>
 <block wx:if="{{modal==='wish'}}"><view class="heading">想吃什么？</view><view class="muted">意向只发给大厨。等大厨上架后，再到菜单里点菜。</view>
 <input placeholder="想吃的菜名" maxlength="16" data-k="wishName" value="{{wishName}}" bindinput="input"/>
 <input placeholder="口味或做法（可选）" maxlength="80" data-k="wishNote" value="{{wishNote}}" bindinput="input"/>

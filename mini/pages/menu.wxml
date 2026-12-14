@@ -12,7 +12,7 @@
 <view wx:for="{{wishes}}" wx:key="id" class="line row"><view>{{item.name}}</view><view class="green">{{item.state==='pending'?'等大厨回复':item.state==='declined'?'暂不安排':item.live?'已上架，可点菜':'已下架'}}</view></view></view>
 <view wx:if="{{status}}" class="hint row" bindtap="tap" data-a="tab" data-v="1">
 <view>{{chef?(status===2?'已开饭，可重新开放或开新一轮':'已确认，可重新开放点单'):'本轮已截止，可查看菜单'}}</view><view class="green">去餐桌 ›</view></view>
-<view wx:if="{{mine&&!status}}" class="hint">已点过菜，重新提交会替换本餐选择</view>
+<view wx:if="{{mine&&!status}}" class="hint">{{!dirty?'点单已提交，可在截止前修改':pickedCount?'修改尚未提交，原点单仍有效':'原点单仍有效，如需撤单请前往餐桌'}}</view>
 <view wx:for="{{menu}}" wx:key="id" class="row card {{item.picked&&!status?'picked-card':''}}">
 <image class="pic" mode="aspectFill" src="{{item.img||'/assets/pot.svg'}}"/>
 <view class="grow"><view class="name">{{item.name}}</view><view class="muted">{{item.desc||'家常好味道'}}</view><view class="tag">{{item.kind}}　{{item.time?item.time+' 分钟':''}}</view></view>
@@ -25,6 +25,6 @@
 <view class="btn" bindtap="tap" data-a="{{dishCount?'tab':online?'firstDish':'edit'}}" data-v="2">{{dishCount?'去厨房':'添加第一道菜'}}</view></block>
 <block wx:else><view class="name">大厨还没准备好菜单</view><view class="muted">可以先告诉大厨你想吃什么。</view>
 <view class="btn" bindtap="tap" data-a="suggest">提个意向</view></block></view>
-<view wx:if="{{pickedCount}}" class="bar row"><view>已选 {{pickedCount}} 道菜</view><view class="btn" bindtap="tap" data-a="open" data-v="cart">查看并提交 →</view></view>
+<view wx:if="{{pickedCount}}" class="bar row"><view>{{dirty?'未提交':'已提交'}} · {{pickedCount}} 道菜</view><view class="btn" bindtap="tap" data-a="open" data-v="cart">{{mine?'查看并修改':'查看并提交'}} →</view></view>
 </block>
 <include src="../components/footer.wxml"/></view>
