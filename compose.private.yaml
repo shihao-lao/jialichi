@@ -1,0 +1,37 @@
+name: jialichi-private
+services:
+  db:
+    image: ${JLC_DB_IMAGE:-postgres:16-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: jialichi
+      POSTGRES_PASSWORD: ${PG_ADMIN_PASSWORD:?missing PG_ADMIN_PASSWORD}
+      APP_PASSWORD: ${DB_PASSWORD:?missing DB_PASSWORD}
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./deploy/init.sql:/docker-entrypoint-initdb.d/10-role.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "jialichi"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    image: ${JLC_API_IMAGE:-jialichi-private-api}
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://jlc:${DB_PASSWORD:?missing DB_PASSWORD}@db:5432/jialichi
+      WX_APP_ID: ${WX_APP_ID:-}
+      WX_SECRET: ${WX_SECRET:-}
+    ports:
+      - "127.0.0.1:3409:3409"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3409/v1/me').then(async r=>process.exit(r.status===401 && (await r.json()).errorCode==='AUTH_REQUIRED'?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+volumes:
+  data:

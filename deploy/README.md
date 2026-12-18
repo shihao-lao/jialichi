@@ -1,5 +1,28 @@
 # 家里吃 · 阿里云单机部署
 
+## 备案前私有测试
+
+在 Windows 本机的项目根目录运行下面的命令，把示例地址替换为已核对 SSH 指纹并登录过的服务器。适用于新的 Ubuntu x86_64 主机。可加 `-CheckOnly` 仅检查打包清单。
+
+```powershell
+powershell.exe -NoProfile -File .\deploy\private.ps1 -Server 192.0.2.1
+```
+
+脚本按清单打包后端源码，通过 SSH 上传并校验文件。必要时用 Ubuntu 软件源安装 Docker、Compose 和 Buildx，启用 Docker 开机启动。服务器需能下载 Docker Hub 官方镜像和锁文件中的 npm 依赖。看到 `PRIVATE API READY` 表示接口检查和迁移数量检查通过。未登录访问 `/v1/me` 应返回 401。
+
+如果服务器访问 Docker Hub 超时，可以在本机 Docker Desktop 的 Linux 容器模式下准备离线包，再通过 SSH 上传。首次准备需在本机具备 Node 24 和 PostgreSQL 16 的 Linux amd64 镜像或可下载它们。已生成包时只运行第二条命令。修改后端代码或升级依赖后，需要重新执行第一条。
+
+```powershell
+powershell.exe -NoProfile -File .\deploy\private.ps1 -PrepareOffline
+powershell.exe -NoProfile -File .\deploy\private.ps1 -Server 192.0.2.1 -Offline
+```
+
+离线包在 `work/private-offline.tgz`，旁边的 `.sha256` 文件用于校验。服务器直接导入两个镜像，不从 Docker Hub 拉取，也不在服务器上安装 npm 依赖。仍需已安装 Docker 及相关组件，或能访问 Ubuntu 软件源。离线包是生成时的代码快照，不含数据库数据，重试保留服务器上已有的测试库。
+
+测试环境使用 `/opt/jialichi-private` 和独立的 `jialichi-private_data` 卷。再次执行会保留密码和测试数据、更新代码并自动迁移，仅用于测试数据。不会上传本机 .env，也不会发布小程序。微信登录默认不可用。接口只绑定服务器回环地址，数据库不映射到宿主机。可在本机另开终端运行 `ssh -N -L 127.0.0.1:13409:127.0.0.1:3409 root@192.0.2.1`，保持连接后访问 `http://127.0.0.1:13409/v1/me`。
+
+## 正式环境
+
 适用新购 Ubuntu 24.04 x86_64 主机，预装 Docker Engine 和 Compose v2 或更高版本。服务器仅运行接口、PostgreSQL 和 Caddy。微信小程序单独上传。生产库从空库开始，本机演示和已有数据库均不导入。如有旧线上库，暂停首次安装，先核对来源、备份与迁移方案。
 
 ## 首次部署
