@@ -5,6 +5,8 @@ const meals = require('../services/meals')
 const { refreshWishes, wishAction } = require('../services/wishes')
 const pages = ['menu', 'table', 'kitchen', 'family']
 const go = (n) => wx.redirectTo({ url: '/pages/' + pages[n] })
+const cartSnapshot = (data) =>
+  JSON.stringify([data.picked.map(({ id, name }) => [id, name]), data.note])
 module.exports = (tab) => ({
   data: {
     online: true,
@@ -217,6 +219,8 @@ module.exports = (tab) => ({
       )
         return
       const version = this.data.version
+      const orderVersion = this.data.orderVersion
+      const cart = action === 'submit' && cartSnapshot(this.data)
       const family = this.fid,
         key = this.key
       await this.busy
@@ -226,6 +230,12 @@ module.exports = (tab) => ({
         !['slot', 'date', 'tab', 'retry'].includes(action)
       )
         return wx.showToast({ title: '餐次已更新，请重新选择', icon: 'none' })
+      if (
+        (['submit', 'cancel'].includes(action) &&
+          orderVersion !== this.data.orderVersion) ||
+        (action === 'submit' && cart !== cartSnapshot(this.data))
+      )
+        return wx.showToast({ title: '本人点单已变化，请再核对', icon: 'none' })
       if (
         version !== this.data.version &&
         ['confirm', 'done', 'reopen', 'next'].includes(action)

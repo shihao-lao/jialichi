@@ -260,6 +260,80 @@ test('E1 已提交、修改留言和恢复原选择时草稿标记一致', async
   await p.click('pick', 'd')
   assert.equal(p.data.dirty, false)
 })
+test('E2 轮询中点击撤单，如果另一端已改过本人订单，需要重新核对', async () => {
+  const f = fixture(1)
+  const { p, meal, dishes } = f
+  meal.orders = [{ uid: 'u', name: '小满', items: dishes, note: '少糖' }]
+  meal.orderVersion = 1
+  wx.showModal = ({ success }) => success({ confirm: true })
+  await p.onLoad()
+  let resume
+  f.respond = (o) => {
+    resume = () =>
+      o.success({ statusCode: 200, data: { data: structuredClone(meal) } })
+    return true
+  }
+  const refreshing = p.refresh()
+  await Promise.resolve()
+  const cancel = p.click('cancel')
+  meal.version++
+  meal.orderVersion++
+  meal.orders[0].note = '另一端刚改成少盐'
+  f.respond = null
+  resume()
+  await Promise.all([refreshing, cancel])
+  assert.equal(p.data.note, '另一端刚改成少盐')
+  assert.equal(
+    f.calls.some((o) => o.method === 'DELETE'),
+    false
+  )
+})
+for (const unavailable of [true, false]) {
+  test(
+    unavailable
+      ? 'E2 轮询期间下架部分菜品，不能静默提交剩余菜品'
+      : 'E2 其他人提交不阻止本人点单',
+    async () => {
+      const f = fixture()
+      const { p, meal, dishes } = f
+      dishes.push({ id: 's', name: '豆腐', live: true, c: 2 })
+      await p.onLoad()
+      await p.click('pick', 'd')
+      await p.click('pick', 's')
+      await p.click('open', 'cart')
+      let resume
+      f.respond = (o) => {
+        resume = () =>
+          o.success({ statusCode: 200, data: { data: structuredClone(meal) } })
+        return true
+      }
+      const polling = p.refresh()
+      await Promise.resolve()
+      const submit = p.click('submit')
+      meal.version++
+      if (unavailable) dishes.pop()
+      else
+        meal.orders.push({
+          uid: 'other',
+          name: '阿禾',
+          items: [dishes[0]],
+          note: ''
+        })
+      f.respond = null
+      resume()
+      await Promise.all([polling, submit])
+      const puts = f.calls.filter((o) => o.method === 'PUT')
+      if (unavailable) {
+        assert.equal(puts.length, 0)
+        assert.equal(p.data.pickedCount, 1)
+        assert.equal(p.data.modal, 'cart')
+      } else {
+        assert.equal(puts.length, 1)
+        assert.deepEqual(puts[0].data.ids, ['d', 's'])
+      }
+    }
+  )
+}
 test('T12 打开购物车时断网，恢复后立刻显示开饭并停止提交', async () => {
   const { p, meal, dishes, calls } = fixture()
   await p.onLoad()
