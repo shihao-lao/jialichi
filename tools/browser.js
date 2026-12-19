@@ -1,4 +1,5 @@
 const wx = {
+  pageScrollTo: () => scrollTo(0, 0),
   getStorageSync: (k) => JSON.parse(localStorage.getItem(k)),
   setStorageSync: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
   showToast: ({ title }) => alert(title),
@@ -61,26 +62,44 @@ function Page(p) {
         if (name === 'src') el.src = assets[v] || v
         else el.setAttribute(name, v)
       }
-      if (el.hasAttribute('bindtap'))
+      if (
+        el.hasAttribute('disabled') &&
+        el.getAttribute('disabled') === 'false'
+      )
+        el.removeAttribute('disabled')
+      if (el.hasAttribute('bindtap')) {
+        el.tabIndex = 0
+        el.setAttribute('role', 'button')
+        el.onkeydown = (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            el.click()
+          }
+        }
         el.onclick = (e) => {
           e.stopPropagation()
           p.tap(e)
         }
+      }
       if (el.hasAttribute('bindinput'))
         el.oninput = () =>
           p.input({ currentTarget: el, detail: { value: el.value } })
       for (const child of [...el.childNodes]) visit(child, ctx)
     }
     visit(root.firstElementChild, p.data)
+    const prev = main.querySelector('.sheet')?.scrollTop || 0
     main.replaceChildren(root)
+    const sheet = main.querySelector('.sheet')
+    if (sheet) sheet.scrollTop = prev
   }
-  p.setData = (patch) => {
+  p.setData = (patch, forceRender = false) => {
     const old = p.data.tab
     for (const [k, v] of Object.entries(patch)) {
       if (k.startsWith('form.')) p.data.form[k.slice(5)] = v
       else p.data[k] = v
     }
     if (
+      forceRender ||
       !Object.keys(patch).every((k) =>
         [
           'wishName',
@@ -88,6 +107,10 @@ function Page(p) {
           'note',
           'dirty',
           'newHome',
+          'draftName',
+          'draftTaste',
+          'draftAvoid',
+          'draftFoods',
           'form.name',
           'form.desc',
           'form.time'
@@ -97,5 +120,13 @@ function Page(p) {
       render()
     if (old !== p.data.tab) scrollTo(0, 0)
   }
+  Object.assign(p.data, {
+    guide: false,
+    submitting: false,
+    progress: '',
+    error: '',
+    photoError: '',
+    photoDenied: false
+  })
   p.onLoad()
 }

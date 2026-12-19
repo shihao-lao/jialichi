@@ -1,0 +1,200 @@
+<block wx:if="{{modal==='myFamily'}}">
+  <div class="heading">我的家庭</div>
+  <div class="row">
+    <div class="name">{{home}}</div>
+    <div class="muted">{{people.length}} 位成员</div>
+  </div>
+  <div
+    wx:for="{{people}}"
+    class="row line member"
+    bindtap="tap"
+    data-a="who"
+    data-v="{{index}}"
+  >
+    <div class="portrait portrait-{{index}}">
+      <img
+        wx:if="{{index===2}}"
+        src="/assets/chef.svg"
+        alt=""
+      />{{index===2?'':item.slice(0,1)}}
+    </div>
+    <div class="grow">
+      <div class="name">{{item}}</div>
+      <div class="muted">{{index===2?'家庭大厨':'家人'}}</div>
+    </div>
+    <div class="{{who===index?'green':'pill'}}">
+      {{who===index?'使用中':'切换'}}
+    </div>
+  </div>
+  <div class="muted help">
+    切换体验身份后，可以查看各自的饮食记录和设置。本机体验暂不支持微信邀请。
+  </div>
+</block>
+<block wx:if="{{modal==='profile'}}">
+  <div class="heading">编辑资料</div>
+  <label
+    >我的昵称<input
+      placeholder="输入昵称"
+      maxlength="10"
+      value="{{draftName}}"
+      data-k="draftName"
+      bindinput="input"
+  /></label>
+  <div class="muted help">家庭成员和新点单都会显示这个名字。</div>
+  <div class="btn" bindtap="tap" data-a="saveProfile">保存</div>
+</block>
+<block wx:if="{{modal==='taste'}}">
+  <div class="heading">口味与忌口</div>
+  <label
+    >喜欢的口味<input
+      placeholder="例如，清淡、微辣"
+      maxlength="36"
+      value="{{draftTaste}}"
+      data-k="draftTaste"
+      bindinput="input"
+  /></label>
+  <label
+    >忌口食材<input
+      placeholder="例如，不吃葱和香菜"
+      maxlength="36"
+      value="{{draftAvoid}}"
+      data-k="draftAvoid"
+      bindinput="input"
+  /></label>
+  <div class="muted help">仅保存在个人资料中，不会自动添加到点单留言。</div>
+  <div class="btn" bindtap="tap" data-a="saveTaste">保存</div>
+</block>
+<block wx:if="{{modal==='preferences'}}">
+  <div class="heading">个人设置</div>
+  <div class="subhead">默认餐次</div>
+  <div class="row kinds">
+    <div
+      wx:for="{{slots}}"
+      class="pill {{draftSlot===index?'on':''}}"
+      bindtap="tap"
+      data-a="defaultSlot"
+      data-v="{{index}}"
+    >
+      {{item}}
+    </div>
+  </div>
+  <div class="muted help">下次打开页面或切换到这个身份时生效。</div>
+  <div class="subhead">饮食记录</div>
+  <div class="row kinds">
+    <div
+      class="pill {{showSamples?'on':''}}"
+      bindtap="tap"
+      data-a="samples"
+      data-v="1"
+    >
+      显示示例
+    </div>
+    <div
+      class="pill {{!showSamples?'on':''}}"
+      bindtap="tap"
+      data-a="samples"
+      data-v="0"
+    >
+      仅看自己记录
+    </div>
+  </div>
+  <div class="btn" bindtap="tap" data-a="savePreferences">保存</div>
+</block>
+<block wx:if="{{modal==='month'}}">
+  <div class="heading">饮食日历</div>
+  <div class="row">
+    <div
+      class="month-arrow"
+      bindtap="tap"
+      data-a="month"
+      data-v="-1"
+      aria-label="上个月"
+    >
+      ‹
+    </div>
+    <div class="name">{{monthLabel}}</div>
+    <div
+      class="month-arrow {{lastMonthShown?'inactive':''}}"
+      bindtap="tap"
+      data-a="month"
+      data-v="1"
+      aria-label="下个月"
+    >
+      ›
+    </div>
+  </div>
+  <div class="month">
+    <div wx:for="{{weekNames}}" class="muted">{{item}}</div>
+    <div
+      wx:for="{{monthDays}}"
+      class="date-cell {{item.style}}"
+      bindtap="tap"
+      data-a="logDay"
+      data-v="{{item.id}}"
+      aria-label="{{item.label}}"
+    >
+      <b>{{item.num}}</b>
+    </div>
+  </div>
+  <div class="btn" bindtap="tap" data-a="logDay" data-v="{{today}}">
+    回到今天
+  </div>
+</block>
+<block wx:if="{{modal==='logMeal'}}">
+  <div class="heading">{{logLabel}} · {{slots[logSlot]}}</div>
+  <label
+    >这餐吃了什么？<input
+      placeholder="填写菜名，用顿号分隔"
+      maxlength="100"
+      data-k="draftFoods"
+      value="{{draftFoods}}"
+      bindinput="input"
+  /></label>
+  <div wx:if="{{entries[logSlot].sample}}" class="muted help">
+    这是示例，保存后会替换为你的记录。
+  </div>
+  <block wx:if="{{entries[logSlot].served.length}}">
+    <div class="subhead">从开饭菜单添加</div>
+    <div class="options">
+      <div
+        wx:for="{{entries[logSlot].served}}"
+        class="pill"
+        bindtap="tap"
+        data-a="addFood"
+        data-v="{{item}}"
+      >
+        ＋ {{item}}
+      </div>
+    </div>
+  </block>
+  <div wx:if="{{quickDishes.length}}" class="subhead">从厨房添加</div>
+  <div class="options">
+    <div
+      wx:for="{{quickDishes}}"
+      class="pill"
+      bindtap="tap"
+      data-a="addFood"
+      data-v="{{item}}"
+    >
+      ＋ {{item}}
+    </div>
+  </div>
+  <div class="btn" bindtap="tap" data-a="saveLog">保存记录</div>
+  <div
+    wx:if="{{entries[logSlot].text}}"
+    class="dismiss remove-log"
+    bindtap="tap"
+    data-a="open"
+    data-v="removeLog"
+  >
+    {{entries[logSlot].sample?'移除这条示例':'删除这餐记录'}}
+  </div>
+</block>
+<block wx:if="{{modal==='removeLog'}}">
+  <div class="heading">移除这餐记录？</div>
+  <div class="hint">
+    {{logLabel}} · {{slots[logSlot]}}　{{entries[logSlot].text}}
+  </div>
+  <div class="btn" bindtap="tap" data-a="clearLog">确认移除</div>
+  <div class="dismiss" bindtap="tap" data-a="open" data-v="logMeal">取消</div>
+</block>

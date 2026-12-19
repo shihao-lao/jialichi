@@ -66,20 +66,23 @@ for (let i = 0; i < 6; i++) {
   put(i, s)
 }
 
-// 点菜、餐桌、厨房、家庭。轮廓和内部细节分开，实心时保留白色细节。
+// Keep the page IDs stable even though the home tab is shown first.
 const navigation = [
   [
     'M12 6Q8 3 2.5 4.5V19Q8 17.5 12 21Q16 17.5 21.5 19V4.5Q16 3 12 6Z',
     'M12 6.5V19M6 9l2.5.5M6 13l2.5.5M15.5 9.5L18 9'
   ],
-  ['M3 16a9 9 0 0 1 18 0Z', 'M7.5 12.5Q8 11 10 10', 'M10 4h4M12 4v3M2 19.5h20'],
+  [
+    'M2 11L12 2.5 22 11 20 11V20Q20 21 18 21H6Q4 21 4 20V11Z',
+    'M9 14Q12 18 15 14'
+  ],
   [
     'M5 14a4.6 4.6 0 0 1 2-9 5.7 5.7 0 0 1 10 0 4.6 4.6 0 0 1 2 9v7H5Z',
     'M5.5 17h13M10 13l-.5-2.5M14 13l.5-2.5'
   ],
   [
-    'M3 10L12 2.8 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z',
-    'M12 16.8l-3.2-3.1c-2.3-2.5 1.1-5.5 3.2-3 2.1-2.5 5.5.5 3.2 3Z'
+    'M2 20C2 10 16 10 16 20Z M13 7A4 4 0 1 1 5 7A4 4 0 1 1 13 7Z',
+    'M16 5Q22 8 17 11M18 14Q22 15 22 20'
   ]
 ]
 function icon(name, body, color, width = 1.9) {
@@ -97,18 +100,18 @@ function icon(name, body, color, width = 1.9) {
 }
 navigation.forEach(([outline, inside, outside], i) => {
   for (const active of [false, true]) {
-    const color = active ? '#bc421b' : '#74695e'
+    const color = active ? '#34251b' : '#807974'
     icon(
       'nav' + i + (active ? '-active' : ''),
       '<path d="' +
         outline +
         '" fill="' +
-        (active ? color : 'none') +
+        (active ? '#ffcf38' : 'none') +
         '"/>' +
         '<path d="' +
         inside +
         '" stroke="' +
-        (active ? 'white' : color) +
+        color +
         '"/>' +
         (outside ? '<path d="' + outside + '"/>' : ''),
       color
@@ -118,11 +121,46 @@ navigation.forEach(([outline, inside, outside], i) => {
 icon(
   'profile',
   '<circle cx="12" cy="7.5" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/>',
-  '#367059'
+  '#36271f'
 )
-icon('add', '<path d="M5 12h14M12 5v14"/>', '#bc421b', 2.6)
+icon('add', '<path d="M5 12h14M12 5v14"/>', '#34251b', 2.6)
 icon(
   'wish',
   '<path d="M8 19l-5 2 1-5A9.5 8.5 0 1 1 12 19.5Q10 19.5 8 19Z M8 11h8"/>',
-  '#367059'
+  '#36271f'
 )
+
+const ink = '#36271f'
+icon('check', '<path d="M4.5 12.5L10 18 20 6"/>', 'white', 3)
+icon(
+  'camera',
+  '<path d="M3 6H7L9 3H15L17 6H21Q23 6 23 9V19Q23 21 21 21H3Q1 21 1 19V9Q1 6 3 6Z"/><circle cx="12" cy="13" r="4"/>',
+  ink
+)
+icon(
+  'house',
+  '<path d="M2 11L12 3L22 11H20V21H4V11Z" fill="#fff8e8"/><path d="M9 14Q12 18 15 14"/>',
+  ink
+)
+icon(
+  'meal0',
+  '<path fill="#ffe178" d="M5 15a7 7 0 1 1 14 0Z"/><path d="M2 15H22M6 20H18M12 2V4M3 6L5 8M21 6L19 8"/>',
+  ink
+)
+icon(
+  'meal1',
+  '<circle cx="12" cy="12" r="5.5" fill="#ffbf37"/><path d="M12 1V3M12 21V23M1 12H3M21 12H23M4 4L5.5 5.5M18.5 18.5L20 20M4 20L5.5 18.5M18.5 5.5L20 4"/>',
+  ink
+)
+icon(
+  'meal2',
+  '<path fill="#ffcd3b" d="M10 2C-3 6 3 27 17 21Q21 19 22 15C12 18 7 9 10 2Z"/><path d="M18 3V9M15 6H21"/>',
+  ink
+)
+;[
+  '<path fill="#ffc645" d="M3 17C3 4 21 4 21 17Z"/><path d="M2 20H22M12 5V3M10 3H14M7 14L9 11"/>',
+  '<path fill="#ff996b" d="M10 16C-3 16 2 1 12 2C23 3 19 14 10 16Z"/><path d="M12 15L16 20Q15 24 20 21Q25 20 21 17L17 16L15 13"/><path d="M6 10Q6 7 10 6"/>',
+  '<path fill="#a8d46b" d="M9 20Q1 18 3 7Q7 7 10 10Q12 4 21 2Q23 21 9 20Z"/><path d="M4 22Q12 18 16 10"/>',
+  '<path fill="#ffc16f" d="M2 11H22Q20 21 12 21Q4 21 2 11Z"/><path d="M8 8Q11 5 8 2M14 8Q17 5 14 2M17 11L22 5"/>',
+  '<path fill="#fffdf5" d="M3 13Q1 8 6 7Q6 2 11 4Q15 1 18 6Q22 6 21 13Z"/><path fill="#9acadb" d="M2 12H22Q20 21 12 21Q4 21 2 12Z"/>'
+].forEach((body, i) => icon('kind' + i, body, ink, 1.6))

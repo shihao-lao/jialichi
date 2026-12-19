@@ -1,0 +1,94 @@
+<block wx:if="{{tab===3}}">
+  <div class="mast mast-3">
+    <div class="row account" bindtap="tap" data-a="profile">
+      <div class="portrait portrait-{{who}}">
+        <img
+          wx:if="{{chef}}"
+          src="/assets/chef.svg"
+          alt=""
+        />{{chef?'':people[who].slice(0,1)}}
+      </div>
+      <div class="grow">
+        <div class="account-name">{{people[who]}}</div>
+        <div class="account-home">
+          <img class="inline-icon" src="/assets/house.svg" alt="" />{{home}}
+        </div>
+      </div>
+      <div class="row profile-edit">
+        <img src="/assets/pencil.svg" alt="" />编辑资料
+      </div>
+    </div>
+  </div>
+  <div class="paper diary">
+    <div class="row">
+      <div class="diary-title">饮食记录</div>
+      <div
+        class="row date-link"
+        bindtap="tap"
+        data-a="month"
+        data-v="0"
+        aria-label="打开日历"
+      >
+        <img src="/assets/calendar.svg" alt="" />{{logLabel}}
+      </div>
+    </div>
+    <div class="week">
+      <div
+        wx:for="{{weekDays}}"
+        class="date-cell {{item.style}}"
+        bindtap="tap"
+        data-a="logDay"
+        data-v="{{item.id}}"
+        aria-label="{{item.label}}"
+        aria-pressed="{{item.id===logDate}}"
+      >
+        {{item.weekday}}<b>{{item.num}}</b>
+      </div>
+    </div>
+    <div
+      wx:for="{{entries}}"
+      class="row diary-row"
+      bindtap="tap"
+      data-a="logMeal"
+      data-v="{{index}}"
+    >
+      <div class="grow">
+        <div class="row meal-label">
+          <img src="/assets/meal{{index}}.svg" alt="" />{{slots[index]}}<span
+            wx:if="{{item.sample}}"
+            class="sample-mark"
+            >示例</span
+          >
+        </div>
+        <div class="food-text">
+          {{item.text||(item.served.length?'可从开饭菜单添加':'还没记录')}}
+        </div>
+      </div>
+      <block wx:if="{{item.text}}">
+        <div class="food-shots">
+          <img wx:for="{{item.images}}" src="{{item}}" alt="" />
+        </div>
+        <div class="chevron"></div>
+      </block>
+      <div wx:if="{{!item.text}}" class="record-add">＋ 记一餐</div>
+    </div>
+  </div>
+  <div class="paper preferences">
+    <div class="row preference" bindtap="tap" data-a="open" data-v="myFamily">
+      <img src="/assets/family.svg" alt="" />我的家庭
+      <div class="muted summary">{{home}} · {{people.length}} 人</div>
+      <div class="chevron"></div>
+    </div>
+    <div class="row preference" bindtap="tap" data-a="taste">
+      <img src="/assets/kind2.svg" alt="" />口味与忌口
+      <div class="muted summary">{{tasteSummary||'去设置'}}</div>
+      <div class="chevron"></div>
+    </div>
+    <div class="row preference" bindtap="tap" data-a="preferences">
+      <img src="/assets/settings.svg" alt="" />个人设置
+      <div class="muted summary">默认餐次、记录显示</div>
+      <div class="chevron"></div>
+    </div>
+  </div>
+  <div class="profile-footer">本机体验 · 数据仅保存在当前浏览器</div>
+</block>
