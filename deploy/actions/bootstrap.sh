@@ -1,8 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 umask 077
+trap 'echo "JLC setup failed at line $LINENO" >&2' ERR
 [[ $EUID == 0 && $(uname -m) == x86_64 ]]
 for env in develop production; do
+  # Windows OpenSSH writes CRLF. Normalize before strict validation and install.
+  sed -i 's/\r$//' "$env.pub"
   ssh-keygen -lf "$env.pub"
   [[ $(wc -l < "$env.pub") == 1 ]]
   grep -Eq "^ssh-ed25519 [A-Za-z0-9+/=]+ jlc-actions-$env$" "$env.pub"
