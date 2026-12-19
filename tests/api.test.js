@@ -53,6 +53,67 @@ test('PostgreSQL 家庭接口', { skip }, async (t) => {
   }
   const auth = async (code) =>
     (await call('', '/sessions', 'POST', { code })).token
+  await t.test('并发登录、账号恢复、全端退出与过期清理', async () => {
+    const login = () =>
+      call('', '/sessions', 'POST', { code: 'same', openid: 'ignored' })
+    const [x, y] = await Promise.all([login(), login()])
+    assert.equal(x.uid, y.uid)
+    assert.notEqual(x.token, y.token)
+    assert.equal(x.expiresIn, 604800)
+    await call(x.token, '/me', 'PATCH', { name: '小满' })
+    const me = await call((await login()).token, '/me')
+    assert.equal(me.name, '小满')
+    assert.ok(Number.isFinite(me.serverTime))
+    assert.ok(!JSON.stringify(me).includes(prefix))
+    await call(y.token, '/sessions', 'DELETE')
+    await call(x.token, '/me', 'GET', {}, 401)
+    await call('', '/sessions', 'POST', { code: 'x'.repeat(4100) }, 413)
+    const dead = await login()
+    await pool.query(
+      "update sessions set expires=now()-interval '1 minute' where uid=$1",
+      [dead.uid]
+    )
+    await require('../dist/db').cleanupSessions()
+    assert.equal(
+      (await pool.query('select 1 from sessions where uid=$1', [dead.uid]))
+        .rowCount,
+      0
+    )
+  })
+  await t.test('微信上游错误、限频及敏感字段隔离', async (t) => {
+    const { wechat, loginLimiter } = require('../dist/auth')
+    const saved = { ...process.env }
+    t.after(() => {
+      process.env = saved
+    })
+    delete process.env.WX_SECRET
+    await assert.rejects(wechat('fixture'), { errorCode: 'WX_CONFIG' })
+    process.env.WX_APP_ID = 'wx0000000000000000'
+    process.env.WX_SECRET = 'only-fixture'
+    let data
+    t.mock.method(global, 'fetch', async () => {
+      if (data instanceof Error) throw data
+      return Response.json(data)
+    })
+    for (const [errcode, errorCode] of [
+      [40029, 'WX_CODE_INVALID'],
+      [40163, 'WX_CODE_USED'],
+      [40226, 'WX_BLOCKED'],
+      [45011, 'LOGIN_LIMIT'],
+      [-1, 'WX_UNAVAILABLE'],
+      [0, 'WX_RESPONSE']
+    ]) {
+      data = { errcode }
+      await assert.rejects(wechat('fixture'), { errorCode })
+    }
+    data = new DOMException('timeout', 'TimeoutError')
+    await assert.rejects(wechat('fixture'), { errorCode: 'WX_TIMEOUT' })
+    data = { openid: 'sample', session_key: 'private' }
+    assert.equal(await wechat('fixture'), 'sample')
+    const limit = loginLimiter()
+    for (let i = 0; i < 30; i++) limit('test')
+    assert.throws(() => limit('test'), { errorCode: 'LOGIN_LIMIT' })
+  })
   const a = await auth('a'),
     b = await auth('b')
   await call('', '/me', 'GET', {}, 401)
@@ -624,6 +685,33 @@ test('PostgreSQL 家庭接口', { skip }, async (t) => {
     [hash(late)]
   )
   await call(late, '/me', 'GET', {}, 401, undefined, 'AUTH_REQUIRED')
+  await t.test(
+    '预览菜单导入后可通过家庭接口逐张读回原图，重复导入不复制',
+    async () => {
+      const { transaction } = require('../dist/db')
+      const { importMenu } = require('../tools/import-menu')
+      const { gallery } = require('../mini/services/samples')
+      const cook = await auth('photo-gallery')
+      const name = '菜图验收'
+      const { id } = await call(cook, '/families', 'POST', { name })
+      const base = '/families/' + id
+      const run = () => transaction((c) => importMenu(c, name))
+      assert.equal((await run()).created, gallery.length)
+      assert.equal((await run()).skipped, gallery.length)
+      const menu = await call(cook, base + '/dishes')
+      assert.equal(menu.length, gallery.length)
+      for (const sample of gallery) {
+        const { asset } = menu.find((d) => d.name === sample.name)
+        const { image } = await call(cook, base + '/assets/' + asset)
+        assert.ok(
+          image ===
+            'data:image/jpeg;base64,' +
+              require('node:fs').readFileSync('mini' + sample.img, 'base64'),
+          sample.name
+        )
+      }
+    }
+  )
   const trace = logs.filter((x) => x.requestIdHash === hash(req))
   assert.ok(trace.some((x) => x.event === 'start'))
   assert.ok(trace.some((x) => x.outcome === 'committed' && x.ms >= 0))

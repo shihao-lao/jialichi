@@ -65,10 +65,12 @@ test "$(echo 'select count(*) from family_members;' | sql conflicting)" = 2
 verify conflicting 6 0
 apply_migration 007
 verify from_006 7 1
+apply_migration 008
+verify from_006 8 1
 pg_dump -Fc -f after.dump from_006
 createdb restored
 pg_restore --exit-on-error -d restored after.dump
-verify restored 7 1
+verify restored 8 1
 createdb rollback
 pg_restore --exit-on-error -d rollback before.dump
 verify rollback 6 0

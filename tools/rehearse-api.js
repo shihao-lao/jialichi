@@ -114,14 +114,14 @@ async function run() {
         ids: [dish.id],
         mealVersion: current.version
       })
-      console.log('007: old session, order and confirmation PASS')
+      console.log('008: old session, order and confirmation PASS')
     })
     await exercise(old, schema, async (call) => {
       const confirmed = await call(view)
       assert.equal(confirmed.status, 'PREPARING')
       assert.equal(confirmed.final[0].name, '番茄汤')
       await call(meal + '/ready', 'POST')
-      console.log('006 API on 007 schema: read and ready PASS')
+      console.log('006 API on 008 schema: read and ready PASS')
     })
     await exercise(root, schema, async (call) => {
       const meal = await call(view)
@@ -129,7 +129,7 @@ async function run() {
       assert.equal(meal.orders.length, 1)
       assert.equal(meal.final.length, 1)
       assert.equal(meal.orders[0].note, '少盐')
-      console.log('007: re-upgrade without lost or duplicated orders PASS')
+      console.log('008: re-upgrade without lost or duplicated orders PASS')
     })
   } finally {
     for (const dir of [old, root]) {

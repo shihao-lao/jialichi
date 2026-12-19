@@ -5,23 +5,8 @@ import { addMember, family, lockMembership } from './family'
 import { createServer } from 'node:http'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { transaction, Failure, check, clean, hash, type Context } from './db'
-async function wechat(code: string) {
-  const { WX_APP_ID, WX_SECRET } = process.env
-  check(WX_APP_ID && WX_SECRET, 503, '尚未配置微信登录')
-  const params = new URLSearchParams({
-    appid: WX_APP_ID,
-    secret: WX_SECRET,
-    js_code: code,
-    grant_type: 'authorization_code'
-  })
-  const r = await fetch(
-    'https://api.weixin.qq.com/sns/jscode2session?' + params,
-    { signal: AbortSignal.timeout(8000) }
-  )
-  const data = (await r.json()) as { openid?: string }
-  check(data.openid, 401, '微信登录失败')
-  return data.openid
-}
+import { wechat, loginLimiter } from './auth'
+import { pool } from './db'
 async function route(ctx: Context) {
   const { c, uid, fid, method, path, b } = ctx
   if (method === 'DELETE' && path === '/v1/sessions') {
@@ -85,6 +70,7 @@ async function route(ctx: Context) {
   throw new Failure(404, '未找到资源')
 }
 export function createApi(identity = wechat) {
+  const limit = loginLimiter()
   return createServer(async (req, res) => {
     const start = Date.now()
     const attemptId = randomUUID()
@@ -126,11 +112,36 @@ export function createApi(identity = wechat) {
             ? 'PATCH'
             : req.method!,
         url = req.url!
+      if (method === 'GET' && (url === '/health' || url === '/ready')) {
+        if (url === '/ready') {
+          try {
+            await pool.query('select 1 from sessions limit 0')
+          } catch {
+            throw new Failure(503, '服务未就绪', 'DB_UNAVAILABLE')
+          }
+        }
+        outcome = 'read'
+        res.end(JSON.stringify({ ok: true }))
+        return
+      }
+      const login = method === 'POST' && url === '/v1/sessions'
+      if (login) {
+        // Only the dedicated production ingress overwrites this header.
+        const forwarded =
+          process.env.TRUST_CADDY === '1' && req.headers['x-real-ip']
+        limit(
+          typeof forwarded === 'string'
+            ? forwarded
+            : req.socket.remoteAddress || 'unknown'
+        )
+      }
       let raw = ''
+      let size = 0
       req.setEncoding('utf8')
       for await (const part of req) {
         raw += part
-        check(raw.length <= 1500000, 413, '内容过大')
+        size += Buffer.byteLength(part)
+        check(size <= (login ? 4096 : 1500000), 413, '内容过大')
       }
       let b
       try {
@@ -140,10 +151,7 @@ export function createApi(identity = wechat) {
       }
       check(b && typeof b === 'object' && !Array.isArray(b))
 
-      const openId =
-        method === 'POST' && url === '/v1/sessions'
-          ? await identity(clean(b.code, 256))
-          : null
+      const openId = login ? await identity(clean(b.code, 256)) : null
       const data = await transaction(async (c) => {
         if (openId) {
           const uid = (
@@ -157,7 +165,7 @@ export function createApi(identity = wechat) {
             "insert into sessions values($1,$2,now()+interval '7 days')",
             [hash(token), uid]
           )
-          return { token, uid }
+          return { token, uid, expiresIn: 604800 }
         }
         const uid = (
           await c.query(
@@ -236,6 +244,13 @@ export function createApi(identity = wechat) {
       outcome = replay ? 'replay' : method === 'GET' ? 'read' : 'committed'
       res.end(JSON.stringify({ data, requestId }))
     } catch (e) {
+      if (
+        !(e instanceof Failure) &&
+        /^(08|57P0|53300|ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|28P01)/.test(
+          (e as { code?: string })?.code || ''
+        )
+      )
+        e = new Failure(503, '数据库暂不可用', 'DB_UNAVAILABLE')
       const invalid = ['22P02', '22003', '22021'].includes(
         (e as { code?: string })?.code || ''
       )

@@ -91,4 +91,12 @@ code 仍为 HTTP 数字，新增 errorCode。前端保留 requestId 排查，避
 
 ## 迁移与验收
 
-沿用 001–007，无新增迁移，无新服务。启动时自动执行缺失迁移。仅将 DATABASE_URL 指向独立测试库，设置 TEST_DB=1 后运行 npm run integration。测试建临时 schema，模拟微信身份。真机分享、真实登录、弱网重试、跨午夜和双机可见延迟仍须按 RELEASE.md 验证。
+使用 001–008，新增 AppID 绑定和会话索引，无新服务。启动时自动执行缺失迁移。仅将 DATABASE_URL 指向独立测试库，设置 TEST_DB=1 后运行 npm run integration。测试建临时 schema，模拟微信身份。真机分享、真实登录、弱网重试、跨午夜和双机可见延迟仍须按 RELEASE.md 验证。
+
+## V1 登录补充
+
+POST /v1/sessions 请求 `{"code":"临时码"}`，成功 `{"data":{"token":"示例业务凭证","uid":"示例用户","expiresIn":604800},"requestId":"r1"}`。GET /v1/me 沿用 serverTime 毫秒时间戳。PATCH /v1/me 仅改本人昵称，DELETE /v1/sessions 注销所有设备，不删除账号。普通接口 401 重登一次，403 按权限处理。
+
+登录 401 WX_CODE_INVALID、WX_CODE_USED 需重新 wx.login，403 WX_BLOCKED 不循环重试，429 LOGIN_LIMIT 稍后重试，503 WX_CONFIG 联系运维。504 WX_TIMEOUT、502 WX_RESPONSE、503 WX_UNAVAILABLE 或 DB_UNAVAILABLE 暂停后重新取码。请求体最多 4096 字节。不要重用一次性 code。测试、正式分别用匹配的 WX_APP_ID 和 API_URL 生成包，API_URL 为 HTTPS 根域名，不带 /v1。密钥只进后端。
+
+内部 GET /health 和 GET /ready 无参数，成功均为 200 `{"ok":true}`。后者检查数据库会话表，失败 503 `{"message":"服务未就绪","errorCode":"DB_UNAVAILABLE","code":503,"requestId":"r2"}`。不验证微信连通性。

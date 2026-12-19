@@ -1,7 +1,14 @@
 import { Pool, type PoolClient } from 'pg'
 import { readFileSync, readdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
-export const pool = new Pool({ connectionString: process.env.DATABASE_URL })
+export const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  connectionTimeoutMillis: 3000
+})
+pool.on('error', () => console.error('DB_CONNECTION_LOST'))
+export async function cleanupSessions() {
+  await pool.query('delete from sessions where expires<=now()')
+}
 export const hash = (s: string) => createHash('sha256').update(s).digest('hex')
 export class Failure extends Error {
   status: number
@@ -77,8 +84,31 @@ export async function migrate() {
           .rowCount
       )
         continue
+      if (name === '007.sql') {
+        const conflicts = await c.query(
+          'select 1 from family_members group by uid having count(*)>1 limit 1'
+        )
+        check(
+          !conflicts.rowCount,
+          503,
+          '007 blocked: multiple memberships, resolve before retry'
+        )
+      }
       await c.query(readFileSync('server/migrations/' + name, 'utf8'))
       await c.query('insert into migrations values($1)', [name])
+    }
+    if (process.env.WX_APP_ID) {
+      const args = [hash(process.env.WX_APP_ID)]
+      await c.query(
+        'insert into wechat_binding(app_hash) values($1) on conflict do nothing',
+        args
+      )
+      check(
+        (await c.query('select 1 from wechat_binding where app_hash=$1', args))
+          .rowCount,
+        503,
+        'Database bound to different WX_APP_ID'
+      )
     }
   })
 }
