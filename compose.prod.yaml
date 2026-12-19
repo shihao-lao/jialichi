@@ -1,7 +1,13 @@
 name: jialichi-prod
+x-log: &log
+  driver: local
+  options: {max-size: "10m", max-file: "3"}
 services:
   db:
+    networks: [backend]
+    command: ["postgres", "-c", "log_min_error_statement=panic", "-c", "log_parameter_max_length_on_error=0", "-c", "log_error_verbosity=terse"]
     image: postgres:16-alpine
+    logging: *log
     restart: unless-stopped
     environment:
       POSTGRES_DB: jialichi
@@ -17,21 +23,28 @@ services:
       retries: 12
   api:
     build: .
+    networks: [backend, default]
+    stop_grace_period: 22s
+    read_only: true
+    tmpfs: [/tmp]
+    logging: *log
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
     environment:
+      TRUST_CADDY: "1"
       DATABASE_URL: postgres://jlc:${DB_PASSWORD:?missing DB_PASSWORD}@db:5432/jialichi
       WX_APP_ID: ${WX_APP_ID:?missing WX_APP_ID}
       WX_SECRET: ${WX_SECRET:?missing WX_SECRET}
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3409/v1/me').then(r=>process.exit(r.status===401?0:1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3409/ready').then(r=>process.exit(r.status===200?0:1))"]
       interval: 10s
       timeout: 4s
       retries: 6
   web:
     image: caddy:2-alpine
+    logging: *log
     restart: unless-stopped
     depends_on:
       api:
@@ -49,3 +62,7 @@ volumes:
     external: true
     name: jialichi_production_data
   certs:
+
+networks:
+  backend:
+    internal: true

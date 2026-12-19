@@ -23,6 +23,7 @@ services:
       db:
         condition: service_healthy
     environment:
+      NODE_ENV: private
       DATABASE_URL: postgres://jlc:${DB_PASSWORD:?missing DB_PASSWORD}@db:5432/jialichi
       WX_APP_ID: ${WX_APP_ID:-}
       WX_SECRET: ${WX_SECRET:-}

@@ -1,4 +1,17 @@
 {$API_DOMAIN} {
-    reverse_proxy /v1/* api:3409
-    respond 404
+    handle /v1/* {
+        request_body {
+            max_size 1500000
+        }
+        reverse_proxy api:3409 {
+            header_up X-Real-IP {remote_host}
+            transport http {
+                dial_timeout 3s
+                response_header_timeout 20s
+            }
+        }
+    }
+    handle {
+        respond 404
+    }
 }

@@ -11,8 +11,20 @@ backup() {
   mv "$out.part" "$out"
   echo "$out"
 }
+test -s .env.prod || { echo 'Missing .env.prod' >&2; exit 1; }
+unset DB_PASSWORD PG_ADMIN_PASSWORD API_DOMAIN WX_APP_ID WX_SECRET COMPOSE_PROJECT_NAME
 dc config --quiet
 case "${1:-}" in
+  check) dc config --quiet ;;
+  status) dc ps ;;
+  logs) dc logs --tail 100 api ;;
+  start) dc start ;;
+  rollback)
+    # Run from a reviewed, compatible previous release with the same project name.
+    test "${CONFIRM_COMPATIBLE:-}" = yes || { echo 'Confirm schema compatibility first' >&2; exit 1; }
+    backup
+    dc build api
+    dc up -d --no-deps --no-build --wait api ;;
   backup) backup ;;
   install|upgrade)
     docker volume inspect jialichi_production_data >/dev/null
@@ -35,5 +47,5 @@ case "${1:-}" in
     fi
     dc up -d --no-build --wait
     dc ps ;;
-  *) echo "Usage: sh deploy/ops.sh install|upgrade|backup" >&2; exit 2 ;;
+  *) echo "Usage: sh deploy/ops.sh check|install|start|status|upgrade|backup|logs|rollback" >&2; exit 2 ;;
 esac
