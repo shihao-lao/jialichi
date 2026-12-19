@@ -1,0 +1,89 @@
+name: Backend deployment
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type DEPLOY PRODUCTION to upgrade main
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/develop') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+       github.actor == github.repository_owner && inputs.confirm == 'DEPLOY PRODUCTION')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: jialichi_test
+          POSTGRES_PASSWORD: ephemeral-ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d jialichi_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm ci --replace-registry-host=always --registry=https://registry.npmjs.org
+      - run: npm run check
+      - run: npm run build
+      - name: PostgreSQL integration
+        env:
+          DATABASE_URL: postgres://postgres:ephemeral-ci@127.0.0.1:5432/jialichi_test
+          TEST_DB: '1'
+        run: node --test tests/api.test.js
+
+  deploy:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: deploy-${{ github.ref_name }}
+      cancel-in-progress: false
+    environment: ${{ github.event_name == 'push' && 'develop' || 'production' }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build API on runner
+        shell: bash
+        run: |
+          sed -i 's|https://registry.npmmirror.com/|https://registry.npmjs.org/|g' package-lock.json
+          docker build -t jlc-api:ci .
+          id=$(docker create jlc-api:ci)
+          docker export "$id" | gzip -1 > "$RUNNER_TEMP/rootfs.gz"
+          docker rm "$id"
+      - name: Verify branch tip and deploy through restricted SSH
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          cd "$RUNNER_TEMP"
+          trap 'rm -f key known_hosts' EXIT
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > key
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > known_hosts
+          host=$(printf '%s' "$SSH_HOST" | tr -d '\r\n')
+          unset SSH_KEY SSH_KNOWN_HOSTS SSH_HOST
+          ssh-keygen -y -f key >/dev/null
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+          hash=$(sha256sum rootfs.gz | cut -d' ' -f1)
+          ssh -T -i key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$PWD/known_hosts" \
+            "root@$host" "deploy $GITHUB_SHA $hash" < rootfs.gz
