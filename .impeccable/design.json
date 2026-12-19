@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-18T14:22:14Z",
+  "title": "家里吃设计规范",
+  "extensions": {
+    "colorMeta": {
+      "mast": {
+        "role": "primary",
+        "displayName": "暖黄",
+        "tonalRamp": ["oklch(15% 0.1383 91.4)", "oklch(26% 0.1383 91.4)", "oklch(38% 0.1383 91.4)", "oklch(49% 0.1383 91.4)", "oklch(61% 0.1383 91.4)", "oklch(72% 0.1383 91.4)", "oklch(84% 0.1383 91.4)", "oklch(95% 0.1383 91.4)"]
+      },
+      "primary": {
+        "role": "primary",
+        "displayName": "蛋黄",
+        "tonalRamp": ["oklch(15% 0.1550 89.1)", "oklch(26% 0.1550 89.1)", "oklch(38% 0.1550 89.1)", "oklch(49% 0.1550 89.1)", "oklch(61% 0.1550 89.1)", "oklch(72% 0.1550 89.1)", "oklch(84% 0.1550 89.1)", "oklch(95% 0.1550 89.1)"]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "深棕",
+        "tonalRamp": ["oklch(15% 0.0232 55.2)", "oklch(26% 0.0232 55.2)", "oklch(38% 0.0232 55.2)", "oklch(49% 0.0232 55.2)", "oklch(61% 0.0232 55.2)", "oklch(72% 0.0232 55.2)", "oklch(84% 0.0232 55.2)", "oklch(95% 0.0232 55.2)"]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "灰棕",
+        "tonalRamp": ["oklch(15% 0.0164 74.3)", "oklch(26% 0.0164 74.3)", "oklch(38% 0.0164 74.3)", "oklch(49% 0.0164 74.3)", "oklch(61% 0.0164 74.3)", "oklch(72% 0.0164 74.3)", "oklch(84% 0.0164 74.3)", "oklch(95% 0.0164 74.3)"]
+      },
+      "base": {
+        "role": "neutral",
+        "displayName": "米白",
+        "tonalRamp": ["oklch(15% 0.0095 93.6)", "oklch(26% 0.0095 93.6)", "oklch(38% 0.0095 93.6)", "oklch(49% 0.0095 93.6)", "oklch(61% 0.0095 93.6)", "oklch(72% 0.0095 93.6)", "oklch(84% 0.0095 93.6)", "oklch(95% 0.0095 93.6)"]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "纸白",
+        "tonalRamp": ["oklch(15% 0.0000 0)", "oklch(26% 0.0000 0)", "oklch(38% 0.0000 0)", "oklch(49% 0.0000 0)", "oklch(61% 0.0000 0)", "oklch(72% 0.0000 0)", "oklch(84% 0.0000 0)", "oklch(95% 0.0000 0)"]
+      },
+      "field": {
+        "role": "neutral",
+        "displayName": "浅灰米",
+        "tonalRamp": ["oklch(15% 0.0054 95.1)", "oklch(26% 0.0054 95.1)", "oklch(38% 0.0054 95.1)", "oklch(49% 0.0054 95.1)", "oklch(61% 0.0054 95.1)", "oklch(72% 0.0054 95.1)", "oklch(84% 0.0054 95.1)", "oklch(95% 0.0054 95.1)"]
+      },
+      "cart": {
+        "role": "neutral",
+        "displayName": "咖啡棕",
+        "tonalRamp": ["oklch(15% 0.0239 58.5)", "oklch(26% 0.0239 58.5)", "oklch(38% 0.0239 58.5)", "oklch(49% 0.0239 58.5)", "oklch(61% 0.0239 58.5)", "oklch(72% 0.0239 58.5)", "oklch(84% 0.0239 58.5)", "oklch(95% 0.0239 58.5)"]
+      },
+      "checked": {
+        "role": "secondary",
+        "displayName": "菜叶绿",
+        "tonalRamp": ["oklch(15% 0.1055 153.8)", "oklch(26% 0.1055 153.8)", "oklch(38% 0.1055 153.8)", "oklch(49% 0.1055 153.8)", "oklch(61% 0.1055 153.8)", "oklch(72% 0.1055 153.8)", "oklch(84% 0.1055 153.8)", "oklch(95% 0.1055 153.8)"]
+      },
+      "hint": {
+        "role": "secondary",
+        "displayName": "浅黄",
+        "tonalRamp": ["oklch(15% 0.0390 92.7)", "oklch(26% 0.0390 92.7)", "oklch(38% 0.0390 92.7)", "oklch(49% 0.0390 92.7)", "oklch(61% 0.0390 92.7)", "oklch(72% 0.0390 92.7)", "oklch(84% 0.0390 92.7)", "oklch(95% 0.0390 92.7)"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "页标题"
+      },
+      "title": {
+        "displayName": "菜名"
+      },
+      "body": {
+        "displayName": "正文"
+      },
+      "label": {
+        "displayName": "数量和说明"
+      },
+      "action": {
+        "displayName": "主按钮"
+      }
+    },
+    "shadows": [
+      {
+        "name": "cart",
+        "value": "0 9rpx 26rpx #34281f24",
+        "purpose": "浮动购物栏"
+      }
+    ],
+    "motion": [
+      {
+        "name": "pop",
+        "value": "0.24s ease-out",
+        "purpose": "选中时对勾从 0.8 倍放大至 1.16 倍，再回到原尺寸。"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "窄屏上限",
+        "value": "360px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "主按钮",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "提交或保存。",
+      "html": "<button class=\"ds-main\">保存并上架</button>",
+      "css": ".ds-main{border:none;color:#30241c;background:#ffd049;border-radius:13px;padding:12px 15px;font:700 15.5px/1.45 sans-serif;min-height:44px}.ds-main:hover{filter:brightness(.97)}.ds-main:focus-visible{outline:2px solid #895014;outline-offset:2px}.ds-main:active{opacity:.7}"
+    },
+    {
+      "name": "厨房上传",
+      "kind": "button",
+      "refersTo": "button-upload",
+      "description": "暖黄页头上的快捷入口。",
+      "html": "<button class=\"ds-upload\"><svg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\"><g fill=\"none\" stroke=\"white\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 6H7L9 3H15L17 6H21Q23 6 23 9V19Q23 21 21 21H3Q1 21 1 19V9Q1 6 3 6Z\"/><circle cx=\"12\" cy=\"13\" r=\"4\"/></g></svg>上传菜品</button>",
+      "css": ".ds-upload{display:flex;align-items:center;justify-content:center;gap:5px;background:#30241c;color:white;width:121px;min-height:44px;padding:7px 0;border:0;border-radius:13px;font:700 14.5px sans-serif}.ds-upload:hover{filter:brightness(.97)}.ds-upload:focus-visible{outline:2px solid #895014;outline-offset:2px}.ds-upload:active{opacity:.7}"
+    },
+    {
+      "name": "菜名",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "上传或编辑菜品时填写。",
+      "html": "<input class=\"ds-field\" aria-label=\"菜名\" maxlength=\"16\" required placeholder=\"菜名（必填）\">",
+      "css": ".ds-field{border:none;background:#f6f5f1;color:#30241c;border-radius:10px;height:46px;padding:0 12px;font:14.5px sans-serif}.ds-field:hover{filter:brightness(.97)}.ds-field:focus-visible{outline:2px solid #895014;outline-offset:2px}.ds-field:active{opacity:.7}"
+    },
+    {
+      "name": "餐次",
+      "kind": "nav",
+      "refersTo": "meal-picker",
+      "description": "当前餐次加粗并保留下划线。",
+      "html": "<nav class=\"ds-meals\"><button aria-pressed=\"false\"><svg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\"><g fill=\"none\" stroke=\"#36271f\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"#ffe178\" d=\"M5 15a7 7 0 1 1 14 0Z\"/><path d=\"M2 15H22M6 20H18M12 2V4M3 6L5 8M21 6L19 8\"/></g></svg>早餐</button><button aria-pressed=\"true\"><svg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\"><g fill=\"none\" stroke=\"#36271f\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"5.5\" fill=\"#ffbf37\"/><path d=\"M12 1V3M12 21V23M1 12H3M21 12H23M4 4L5.5 5.5M18.5 18.5L20 20M4 20L5.5 18.5M18.5 5.5L20 4\"/></g></svg>午餐</button><button aria-pressed=\"false\"><svg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\"><g fill=\"none\" stroke=\"#36271f\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"#ffcd3b\" d=\"M10 2C-3 6 3 27 17 21Q21 19 22 15C12 18 7 9 10 2Z\"/><path d=\"M18 3V9M15 6H21\"/></g></svg>晚餐</button></nav>",
+      "css": ".ds-meals{display:flex;align-items:center;justify-content:space-between;padding:0 13px;height:55px;background:white;max-width:245px}.ds-meals button{display:flex;align-items:center;gap:3.5px;position:relative;height:54px;padding:0;border:0;color:#716860;background:none;font:14.5px sans-serif}.ds-meals [aria-pressed=true]{color:#30241c;font-weight:800}.ds-meals [aria-pressed=true]:after{content:'';position:absolute;bottom:5px;background:#ffc72b;height:4px;left:9%;width:82%;border-radius:100%;transform:rotate(-3deg)}.ds-meals button:hover{filter:brightness(.97)}.ds-meals button:focus-visible{outline:2px solid #895014;outline-offset:2px}.ds-meals button:active{opacity:.7}"
+    },
+    {
+      "name": "小票抬头",
+      "kind": "card",
+      "refersTo": "receipt",
+      "description": "左侧标明餐次和道数，右侧显示进度。",
+      "html": "<article class=\"ds-paper\"><header>今天午餐 <small>· 2 道</small><span>点单中</span></header></article>",
+      "css": ".ds-paper{background:white;border-radius:15px;padding:0 14px 14px;color:#30241c;font:700 17.5px/1.38 sans-serif}.ds-paper header{display:flex;align-items:center;gap:8px;padding:14px 0 12px;border-bottom:1px dashed #e5ded1}.ds-paper small{color:#706960;font:12.5px sans-serif}.ds-paper span{margin-left:auto;color:#296645;font:600 12.5px sans-serif}.ds-paper span:before{content:'';display:inline-block;background:#47a974;border-radius:50%;width:7px;height:7px;margin-right:5px}"
+    },
+    {
+      "name": "购物栏",
+      "kind": "custom",
+      "refersTo": "cart",
+      "description": "未提交时提醒家人先核对。",
+      "html": "<div class=\"ds-cart\">已选 2 道 · 未提交<button>查看并提交</button></div>",
+      "css": ".ds-cart{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#34281f;color:white;padding:5px 5px 5px 16px;border-radius:16px;box-shadow:0 4.5px 13px #34281f24;font:14px sans-serif}.ds-cart button{background:#ffd049;border:none;color:#30241c;font:700 14px sans-serif;padding:8px 15px;border-radius:13px;min-height:44px}.ds-cart button:hover{filter:brightness(.97)}.ds-cart button:focus-visible{outline:2px solid #895014;outline-offset:2px}.ds-cart button:active{opacity:.7}"
+    }
+  ],
+  "narrative": {
+    "northStar": "家里的点菜单",
+    "overview": "家人打开「家里吃」，先看这一餐点了什么。暖黄页头配猫咪大厨，白色点菜单把菜照、菜名和大厨的决定排在同一行。\n\n点菜时收起大插画，给照片和分类留位置。选菜、提交点单、确认菜单分开呈现，让家人和大厨都知道下一步能做什么。",
+    "keyCharacteristics": [
+      "早午晚用日出、太阳、月亮配文字。",
+      "一餐共用一张白底小票，虚线分隔抬头和操作区。"
+    ],
+    "rules": [],
+    "dos": [
+      "用加号、对勾和文字区分选择与提交。",
+      "无照片时用锅具插画占位。"
+    ],
+    "donts": [
+      "不要把每道菜拆成带阴影的独立卡片。",
+      "不要用颜色单独表示餐次或选菜状态。"
+    ]
+  }
+}
