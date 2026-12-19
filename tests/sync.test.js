@@ -48,7 +48,12 @@ function fixture(tab = 0) {
   }
   f.page = (index = tab) => {
     const p = online(index)
-    p.setData = (patch) => Object.assign(p.data, patch)
+    p.setData = (patch) => {
+      for (const [key, value] of Object.entries(patch)) {
+        if (key.startsWith('photos.')) p.data.photos[key.slice(7)] = value
+        else p.data[key] = value
+      }
+    }
     p.click = (a, v) => p.tap({ currentTarget: { dataset: { a, v } } })
     return p
   }
@@ -161,11 +166,14 @@ test('D2 单张菜图读取失败显示默认图，仍能点菜，刷新时重�
   }
   await f.p.onLoad()
   assert.equal(f.p.data.ready, true)
-  assert.ok(!f.p.data.menu[0].img)
+  assert.ok(!f.p.data.photos[f.p.data.menu[0].photoKey])
   await f.p.click('pick', 'd')
   assert.equal(f.p.data.pickedCount, 1)
   await f.p.refresh(true)
-  assert.equal(f.p.data.menu[0].img, 'photo-data')
+  assert.equal(f.p.data.photos[f.p.data.menu[0].photoKey], 'photo-data')
+  assert.ok(!JSON.stringify(f.p.data.picked).includes('photo-data'))
+  await f.p.refresh(true)
+  assert.equal(requests, 2)
   assert.equal(f.p.data.pickedCount, 1)
 })
 test('D2 大厨保存菜品响应丢失，重试沿用图片和菜品请求号', async () => {
@@ -580,4 +588,34 @@ test('前台只保留一个五秒计时器，隐藏与销毁后停止', async (t
   assert.ok(f.calls.length > before)
   p.onUnload()
   assert.equal(timers.size, 0)
+})
+
+test('首页只加载当前已点菜图，迟到的图片不能覆盖下一个餐次', async () => {
+  const f = fixture(1)
+  const { p, meal } = f
+  f.dishes.push({ id: 'egg', name: '煎蛋', c: 2, live: true, asset: 'second' })
+  f.dishes[0].asset = 'first'
+  const order = (item) => [{ uid: 'u', name: '小满', items: [item], note: '' }]
+  meal.orders = order(f.dishes[0])
+  let resume
+  f.respond = (o) => {
+    if (o.url.endsWith('/assets/first')) {
+      resume = () =>
+        o.success({ statusCode: 200, data: { data: { image: 'soup' } } })
+    } else if (o.url.endsWith('/assets/second')) {
+      o.success({ statusCode: 200, data: { data: { image: 'egg' } } })
+    } else return false
+    return true
+  }
+  await p.onLoad()
+  assert.equal(p.data.slot, 2)
+  assert.ok(resume)
+  assert.equal(f.calls.filter((o) => o.url.includes('/assets/')).length, 1)
+  meal.id = 'breakfast'
+  meal.orders = order(f.dishes[1])
+  await p.click('slot', 0)
+  resume()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(p.data.list[0].name, '煎蛋')
+  assert.equal(p.data['list[0].img'], 'egg')
 })

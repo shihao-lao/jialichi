@@ -17,12 +17,12 @@ test('F2 体验包只包含联网运行文件，不能夹带演示身份、本�
       encoding: 'utf8',
       env: {
         ...process.env,
-        WX_APP_ID: 'wx0000000000000000',
+        WX_APP_ID: 'wx0123456789abcdef',
         API_URL,
         WX_SECRET: 'test-only-marker'
       }
     })
-  const result = build('https://api.example.test')
+  const result = build('https://api.jlc-fixture.cn')
   assert.equal(result.status, 0, result.stderr)
   const dir = path.join(cwd, result.stdout.trim())
   const read = (file) => fs.readFileSync(path.join(dir, file), 'utf8')
@@ -35,7 +35,7 @@ test('F2 体验包只包含联网运行文件，不能夹带演示身份、本�
     )
   }
   assert.match(read('mini/pages/page.js'), /require\('\.\/online'\)/)
-  assert.match(read('mini/config.js'), /https:\/\/api\.example\.test/)
+  assert.match(read('mini/config.js'), /https:\/\/api\.jlc-fixture\.cn/)
   for (const route of JSON.parse(read('mini/app.json')).pages) {
     assert.ok(read('mini/' + route + '.js'))
     assert.ok(read('mini/' + route + '.wxml'))
@@ -45,7 +45,57 @@ test('F2 体验包只包含联网运行文件，不能夹带演示身份、本�
     'https://localhost',
     'https://api..com',
     'https://127.0.0.1',
-    'https://api.example.test/v1'
+    'https://api.jlc-fixture.cn/v1'
   ])
     assert.notEqual(build(invalid).status, 0, invalid)
+})
+
+test('演示配置隔离、开发包和正式包检查，失败后无残包', (t) => {
+  const config = require('../mini/config')
+  assert.equal(config.demo, true)
+  assert.equal(config.baseUrl, '')
+  fs.mkdirSync('work', { recursive: true })
+  const cwd = fs.mkdtempSync('work/check-config-')
+  t.after(() => fs.rmSync(cwd, { recursive: true, force: true }))
+  fs.cpSync('mini', cwd + '/mini', { recursive: true })
+  const build = (WX_APP_ID, env = 'production') =>
+    spawnSync(process.execPath, [path.resolve('tools/release.js'), env], {
+      cwd,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        WX_APP_ID,
+        API_URL:
+          env === 'development'
+            ? 'http://127.0.0.1:3409'
+            : 'https://api.jlc-fixture.cn'
+      }
+    })
+  for (const id of ['', 'touristappid', 'wx0000000000000000'])
+    assert.notEqual(build(id).status, 0)
+  const appid = 'wx0123456789abcdef'
+  for (const mode of ['development', 'production']) {
+    const result = build(appid, mode)
+    assert.equal(result.status, 0, result.stderr)
+    const dir = path.resolve(cwd, result.stdout.trim())
+    const cfg = require(dir + '/mini/config.js')
+    assert.equal(cfg.env, mode)
+    assert.equal(cfg.demo, false)
+    assert.equal(cfg.debug, mode === 'development')
+    assert.doesNotMatch(
+      fs.readFileSync(dir + '/mini/pages/login.js', 'utf8'),
+      /demo|演示/
+    )
+  }
+  const list = () => fs.readdirSync(cwd + '/work')
+  const before = list()
+  for (const content of [
+    'mockLogin()',
+    'const x={testMode:true}',
+    'const appSecret="fixture"'
+  ]) {
+    fs.writeFileSync(cwd + '/mini/app.js', content)
+    assert.notEqual(build(appid).status, 0)
+    assert.deepEqual(list(), before)
+  }
 })

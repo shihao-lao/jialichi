@@ -13,15 +13,19 @@ const address = 'http://127.0.0.1:' + port
 const marker = 'jlc-local-trial'
 
 function prepare() {
-  const dir = execFileSync(process.execPath, ['tools/release.js'], {
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      WX_APP_ID: 'wx0000000000000000',
-      API_URL: 'https://trial.invalid'
+  const dir = execFileSync(
+    process.execPath,
+    ['tools/release.js', 'development'],
+    {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        WX_APP_ID: 'wx0000000000000000',
+        API_URL: address
+      }
     }
-  }).trim()
-  assert.match(dir, /^work[\\/]release-[a-zA-Z0-9_-]+$/)
+  ).trim()
+  assert.match(dir, /^work[\\/]development-[a-zA-Z0-9_-]+$/)
   const config = require('../project.config.json')
   const fixture = {
     ...config,
@@ -32,10 +36,6 @@ function prepare() {
   fs.writeFileSync(
     dir + '/project.config.json',
     JSON.stringify(fixture, null, 2)
-  )
-  fs.writeFileSync(
-    dir + '/mini/config.js',
-    'module.exports=' + JSON.stringify({ baseUrl: address })
   )
   fs.appendFileSync(
     dir + '/mini/app.js',

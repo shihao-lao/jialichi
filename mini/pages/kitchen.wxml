@@ -1,14 +1,17 @@
 <include src="../components/status.wxml"/>
 <view wx:if="{{ready}}" class="app"><include src="../components/header.wxml"/>
 <block wx:if="{{tab===2}}">
-<view class="heading">我的厨房</view>
+
 <view wx:if="{{!chef}}" class="empty">只有大厨能上传菜品。家人可以在点菜页提意向。<view class="btn" bindtap="tap" data-a="tab" data-v="3">去切换身份</view></view>
 <block wx:if="{{chef}}">
-<view class="btn" bindtap="tap" data-a="edit" data-v="0">＋ 上传菜品</view>
 <view wx:if="{{wishCount}}" class="heading">家人的意向 · {{wishCount}}</view>
 <view wx:for="{{wishes}}" wx:key="id" class="card"><view class="name">{{item.author}} 想吃 {{item.name}}</view><view class="muted">{{item.note}}</view>
 <view class="row line"><view bindtap="tap" data-a="decline" data-v="{{item.id}}">暂不安排</view><view class="green" bindtap="tap" data-a="adopt" data-v="{{item.id}}">采纳并编辑 ›</view></view></view>
-<view class="heading">家庭菜单 · {{dishCount}}</view>
-<view wx:for="{{dishes}}" wx:key="id" class="card row"><image class="small" mode="aspectFill" src="{{item.img||'/assets/pot.svg'}}"/><view class="grow" bindtap="tap" data-a="edit" data-v="{{item.id}}">{{item.name}}<view class="muted">编辑 ›</view></view><view class="pill" bindtap="tap" data-a="live" data-v="{{item.id}}">{{item.live?'下架':'上架'}}</view></view>
-</block></block>
+<view class="row kitchen-head"><view class="heading">我的菜品 <text class="count">{{dishCount}}</text></view><view class="muted">已上架 {{liveCount}} 道</view></view>
+<view wx:if="{{!dishCount}}" class="empty paper" bindtap="tap" data-a="edit" data-v="0">
+<image class="pot" mode="aspectFit" src="/assets/pot.svg"/>
+<view class="name">上传第一道拿手菜</view><view class="muted">填好菜名，保存上架后家人就能点了</view></view>
+<view wx:if="{{dishCount}}" class="paper kitchen-list">
+<view wx:for="{{dishes}}" wx:key="id" class="card row order {{item.live?'':'offline'}}"><image bindtap="tap" data-a="edit" data-v="{{item.id}}" class="small" mode="aspectFill" src="{{item.img||(online&&item.photoKey&&photos[item.photoKey])||'/assets/pot.svg'}}"/><view class="grow" bindtap="tap" data-a="edit" data-v="{{item.id}}"><view class="name">{{item.name}}</view><view class="muted">{{categories[item.c]}}{{item.time?' · '+item.time+' 分钟':''}}　编辑 ›</view></view><view class="pill {{item.live?'':'on'}}" bindtap="tap" data-a="live" data-v="{{item.id}}">{{item.live?'下架':'上架'}}</view></view>
+</view></block></block>
 <include src="../components/footer.wxml"/></view>

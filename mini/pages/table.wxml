@@ -1,22 +1,53 @@
 <include src="../components/status.wxml"/>
 <view wx:if="{{ready}}" class="app"><include src="../components/header.wxml"/>
 <block wx:if="{{tab===1}}">
-<view class="heading">{{dateLabel}}{{slots[slot]}} {{!chef?'· 我的点单':'· '+orderCount+' 人点单'}}</view>
-<view wx:if="{{historyCount}}" class="history-link" bindtap="tap" data-a="open" data-v="history">查看前 {{historyCount}} 轮记录 ›</view>
-<view wx:if="{{status}}" class="hint">最终确认菜单<view wx:for="{{final}}" wx:key="id">{{item.name}}</view></view>
-<view wx:if="{{mine&&!status}}" class="row line"><view bindtap="tap" data-a="tab" data-v="0">修改我的点单</view><view bindtap="tap" data-a="{{online?'cancel':'open'}}" data-v="cancel">撤单</view></view>
-<view wx:if="{{!orderCount&&!status}}" class="empty">
-<view class="name">{{chef?'还没有人点菜':'今天想吃什么？'}}</view>
-<view wx:if="{{chef}}" class="muted">邀请家人来看看今天的菜单吧。</view>
-<view class="btn" bindtap="tap" data-a="tab" data-v="{{chef&&online?3:0}}">{{chef&&online?'去家庭页邀请家人':'去点菜'}}</view></view>
-<view wx:if="{{chef&&!status&&orderCount}}" class="hint">点击菜品选择要做的菜，确认后截止点单</view>
-<view wx:for="{{list}}" wx:key="id" class="card row" bindtap="tap" data-a="choose" data-v="{{item.id}}"><view><view class="name">{{item.name}}</view><view class="muted">{{chef?item.namesText+' · '+item.peopleCount+' 人想吃':'我的选择'}}</view></view><view wx:if="{{!status&&chef&&item.live}}" class="decision {{item.selected?'accepted':''}}">{{item.selected?'已选 · 取消选择':'未选 · 做这道'}}</view><view wx:if="{{status||!chef||!item.live}}" class="decision {{status&&item.selected?'accepted':''}}">{{!status&&!item.live?'已下架':item.selected?(status?'已采纳':'待确认'):'这次不做'}}</view></view>
-<view wx:for="{{notes}}" wx:key="uid" class="hint">{{chef?item.name:'我的'}}留言　{{item.note}}</view>
-<view wx:if="{{chef&&orderCount&&status!==2&&!(future&&status===1)}}" class="btn" bindtap="tap" data-a="{{status?'done':online?'confirm':'open'}}" data-v="confirm">{{status?'开饭啦！':'确认菜单'}}</view>
+<view class="paper">
+  <view class="row receipt">
+    <view class="name">{{dateLabel}}{{slots[slot]}}<text class="count"> · {{list.length}} 道{{chef?'':'已点'}}</text></view>
+    <view class="phase phase-{{status}}">{{phase}}</view>
+  </view>
+  <view wx:if="{{historyCount}}" class="history-link row" bindtap="tap" data-a="open" data-v="history">第{{round}}轮 · 查看前 {{historyCount}} 轮记录 ›</view>
+  <view wx:if="{{status}}" class="final">
+    <view class="name">最终确认菜单</view>
+    <view wx:for="{{final}}" wx:key="id">{{item.name}}</view>
+  </view>
+  <view wx:if="{{!orderCount&&!status}}" class="empty">
+    <image class="pot" mode="aspectFit" src="/assets/pot.svg"/>
+    <view class="name">{{chef?'这餐还没人点菜':'这餐你还没点菜'}}</view>
+    <view class="muted">{{chef?'先挑一道全家都喜欢的菜吧':'选好菜，提交后就能在这里看到了'}}</view>
+    <view class="btn" bindtap="tap" data-a="tab" data-v="0">去点菜</view>
+    <view wx:if="{{chef}}" class="dismiss" bindtap="tap" data-a="tab" data-v="2">去厨房上传菜品</view>
+  </view>
+  <block wx:if="{{orderCount}}">
+    <view wx:for="{{list}}" wx:key="id" class="card row order">
+      <image class="small" mode="aspectFill" src="{{item.img||'/assets/pot.svg'}}"/>
+      <view class="grow">
+        <view class="name">{{item.name}}</view>
+        <view class="muted">{{chef?item.namesText+' · '+item.peopleCount+' 人想吃':'我的选择'}}</view>
+      </view>
+      <view wx:if="{{!status&&chef&&item.live}}" bindtap="tap" data-a="choose" data-v="{{item.id}}" class="decision {{item.selected?'accepted':''}}" aria-label="{{item.name}}{{item.selected?'已选，点击取消':'未选，点击选择'}}">
+        <image wx:if="{{item.selected}}" class="check" src="/assets/check.svg"/>{{item.selected?'要做':'不做'}}
+      </view>
+      <view wx:if="{{status||!item.live}}" class="verdict">{{!status?'已下架':item.selected?'已采纳':'这次不做'}}</view>
+    </view>
+    <view wx:if="{{notes.length}}" class="notes">
+      <view class="note-head"><image class="inline-icon" src="/assets/wish.svg"/>{{chef?'家人留言':'我的留言'}}</view>
+      <view wx:for="{{notes}}" wx:key="uid" class="note">{{chef?item.name+'：':''}}{{item.note}}</view>
+    </view>
+    <view wx:if="{{!status||(chef&&status===1&&!future)}}" class="row shortcuts">
+      <view wx:if="{{status}}" class="muted">已确认 {{final.length}} 道菜</view>
+      <view class="muted" wx:if="{{chef&&!status&&!mine}}">{{orderCount}} 人点单</view>
+      <view wx:if="{{mine&&!status}}" class="muted" bindtap="tap" data-a="{{online?'cancel':'open'}}" data-v="cancel">撤单</view>
+      <view wx:if="{{!status}}" class="green" bindtap="tap" data-a="tab" data-v="0">{{mine?'修改我的点单':'继续点菜'}} ›</view>
+      <view wx:if="{{chef&&orderCount&&status!==2&&!(future&&status===1)}}" class="btn confirm" bindtap="tap" data-a="{{status?'done':online?'confirm':'open'}}" data-v="{{status?0:'confirm'}}">{{status?'开饭啦！':'确认菜单'}}</view>
+    </view>
+  </block>
+</view>
 <view wx:if="{{future&&status===1}}" class="hint">明天的菜单已确认，到用餐当天就能开饭。</view>
 <view wx:if="{{chef&&status}}" class="round-box">
 <view class="row round-action" bindtap="tap" data-a="open" data-v="reopen"><view>重新开放点单<view class="muted">保留本轮点单，允许家人加菜或修改</view></view><view class="green">›</view></view>
 <view wx:if="{{status===2}}" class="row round-action" bindtap="tap" data-a="open" data-v="next"><view>开启新一轮<view class="muted">保存本轮记录，从空单开始</view></view><view class="green">›</view></view>
 </view>
+<view wx:if="{{online&&stamp}}" class="stamp">上次同步 {{stamp}}</view>
 </block>
 <include src="../components/footer.wxml"/></view>

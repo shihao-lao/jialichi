@@ -3,6 +3,13 @@ const names = ['menu', 'table', 'kitchen', 'family']
 module.exports = (tab) => {
   if (require('../config').baseUrl) return require('./online')(tab)
   const p = demo()
+  const tap = p.tap
+  p.tap = function (e) {
+    if (e.currentTarget.dataset.a === 'photo' && this.data.chef)
+      return require('../services/photo')(this)
+    if (e.currentTarget.dataset.a === 'edit') this.setData({ photoError: '' })
+    return tap.call(this, e)
+  }
   p.onLoad = function () {
     this.setData({ ...getApp().shared, tab })
     demo().onLoad.call(this)

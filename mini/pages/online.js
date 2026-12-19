@@ -1,4 +1,4 @@
-const { api, message } = require('../services/api')
+const { api, message, logout } = require('../services/api')
 const { members } = require('../services/members')
 const { fetchDishes, action } = require('../services/dishes')
 const meals = require('../services/meals')
@@ -15,13 +15,19 @@ module.exports = (tab) => ({
     slot: 2,
     cat: 0,
     slots: ['早餐', '午餐', '晚餐'],
-    tabs: ['点菜', '餐桌', '厨房', '家庭'],
+    tabs: [
+      { id: 1, label: '首页' },
+      { id: 0, label: '点菜' },
+      { id: 2, label: '厨房' },
+      { id: 3, label: '家庭' }
+    ],
     modal: '',
     newHome: '',
     wishes: [],
     menu: [],
     orders: [],
     dishes: [],
+    photos: {},
     picked: [],
     form: {},
     phase: '',
@@ -117,6 +123,8 @@ module.exports = (tab) => ({
       this.setData({ admin: false, pending: [] })
     if (!this.data.chef || role !== 'member') return false
     this.dishAttempt = null
+    this.photoList = null
+    this.tableImages = null
     // Clear privileged data before the next network request, which can fail.
     this.setData({
       ready: false,
@@ -133,6 +141,7 @@ module.exports = (tab) => ({
       history: [],
       wishes: [],
       dishes: [],
+      photos: {},
       menu: [],
       picked: [],
       orderCount: 0,
@@ -146,6 +155,8 @@ module.exports = (tab) => ({
   },
   clearFamily() {
     this.dishAttempt = null
+    this.photoList = null
+    this.tableImages = null
     const app = getApp()
     app.drafts = {}
     app.attempts = {}
@@ -192,6 +203,7 @@ module.exports = (tab) => ({
       chef: false,
       menu: [],
       dishes: [],
+      photos: {},
       cart: [],
       picked: [],
       note: '',
@@ -270,9 +282,10 @@ module.exports = (tab) => ({
       .then(fn)
       .catch(async (e) => {
         if (this.closed) return
+        if (e.stale) return
         if (e.status === 401) {
+          this.onUnload()
           this.clearFamily()
-          wx.removeStorageSync('session')
           const invite = this.query?.invite
           return wx.reLaunch({
             url:
@@ -424,9 +437,37 @@ module.exports = (tab) => ({
         return meals.handle(this, a, v)
       if (['suggest', 'sendWish', 'adopt', 'decline'].includes(a))
         return wishAction(this, a, v)
+      if (a === 'clearCache') {
+        const ok = await new Promise((resolve) =>
+          wx.showModal({
+            title: '清理本机缓存？',
+            content: '将清除本机未提交的草稿，保留登录和已提交记录。',
+            success: (r) => resolve(r.confirm),
+            fail: () => resolve(false)
+          })
+        )
+        if (ok) {
+          this.clearFamily()
+          return wx.reLaunch({ url: '/pages/family' })
+        }
+        return
+      }
       if (a === 'logout') {
-        await api('/sessions', 'DELETE')
-        wx.removeStorageSync('session')
+        const confirmed = await new Promise((resolve) =>
+          wx.showModal({
+            title: '确认退出登录？',
+            content:
+              '此账号在所有设备上都需要重新登录。已提交的点单和家庭记录会保留。',
+            confirmText: '退出登录',
+            cancelText: '取消',
+            success: (r) => resolve(r.confirm),
+            fail: () => resolve(false)
+          })
+        )
+        if (!confirmed) return
+        await logout()
+        this.onUnload()
+        this.query = {}
         this.clearFamily()
         return wx.reLaunch({ url: '/pages/login' })
       }

@@ -17,6 +17,7 @@ function render(page, patch = {}) {
     picked,
     menuCount: menu.length,
     pickedCount: picked.length,
+    liveCount: all.filter((d) => d.live).length,
     dishCount: dishes.length
   })
 }
@@ -24,18 +25,21 @@ async function fetchDishes(page) {
   const base = page.base
   const dishes = await api(base + '/dishes')
   if (page.closed || page.base !== base) return
-  const images = new Map(
-    page.data.dishes
-      .filter((d) => d.asset && d.img)
-      .map((d) => [d.asset, d.img])
-  )
+  // Keep photo bytes out of menu/cart updates. A photo is sent to the view once.
+  const keys = new Set()
   for (const d of dishes) {
-    if (images.has(d.asset)) d.img = images.get(d.asset)
+    if (!d.asset) continue
+    d.photoKey = 'a' + d.asset.replace(/-/g, '')
+    keys.add(d.photoKey)
+  }
+  for (const key of Object.keys(page.data.photos)) {
+    if (!keys.has(key) && page.data.photos[key])
+      page.setData({ ['photos.' + key]: '' })
   }
   render(page, { dishes })
   for (const d of dishes) {
     if (page.closed || base !== page.base) return
-    if (d.asset && !d.img) {
+    if (d.asset && !page.data.photos[d.photoKey]) {
       let img
       try {
         img = await api(base + '/assets/' + d.asset)
@@ -46,45 +50,29 @@ async function fetchDishes(page) {
         throw e
       }
       if (page.closed || base !== page.base) return
-      d.img = img.image
-      for (const key of ['menu', 'dishes']) {
-        const i = page.data[key].findIndex((x) => x.id === d.id)
-        if (i >= 0) page.setData({ [key + '[' + i + '].img']: img.image })
-      }
+      page.setData({ ['photos.' + d.photoKey]: img.image })
     }
   }
 }
 function action(page, a, v) {
   const s = page.data,
     d = s.dishes.find((x) => x.id === v)
-  if (a === 'cat') return render(page, { cat: Number(v) })
+  if (a === 'cat') {
+    wx.pageScrollTo?.({ scrollTop: 0, duration: 0 })
+    return render(page, { cat: Number(v) })
+  }
   if (a === 'edit')
     return page.setData({
       modal: 'dish',
-      form: d ? { ...d } : { c: 1, name: '', desc: '', time: '', live: true }
+      photoError: '',
+      form: d
+        ? { ...d, img: s.photos[d.photoKey] || '' }
+        : { c: 1, name: '', desc: '', time: '', live: true }
     })
   if (a === 'kind') return page.setData({ 'form.c': Number(v) })
   if (a === 'clear')
     return page.setData({ 'form.img': '', 'form.asset': null, 'form.temp': '' })
-  if (a === 'photo')
-    return wx.chooseMedia({
-      count: 1,
-      mediaType: ['image'],
-      sizeType: ['compressed'],
-      success: (r) => {
-        wx.compressImage({
-          src: r.tempFiles[0].tempFilePath,
-          quality: 70,
-          compressedWidth: 800,
-          success: (f) =>
-            page.setData({
-              'form.temp': f.tempFilePath,
-              'form.img': f.tempFilePath
-            }),
-          fail: () => wx.showToast({ title: '压缩失败', icon: 'none' })
-        })
-      }
-    })
+  if (a === 'photo') return require('./photo')(page)
   return save(page, a === 'live' ? { ...d, live: !d.live } : s.form)
 }
 async function save(page, form) {

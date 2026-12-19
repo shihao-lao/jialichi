@@ -14,8 +14,14 @@ module.exports = () => ({
     categories,
     slots: ['早餐', '午餐', '晚餐'],
     people: ['小满', '阿禾', '大厨'],
-    tabs: ['点菜', '餐桌', '厨房', '家庭'],
-    tab: 0,
+    tabs: [
+      { id: 1, label: '首页' },
+      { id: 0, label: '点菜' },
+      { id: 2, label: '厨房' },
+      { id: 3, label: '家庭' }
+    ],
+    tab: 1,
+    online: false,
     cat: 0,
     slot: 2,
     who: 2,
@@ -26,7 +32,7 @@ module.exports = () => ({
     ready: false
   },
   onLoad() {
-    this.db = load()
+    this.db = load(this.data.people)
     this.refresh()
   },
   onShow() {
@@ -69,6 +75,7 @@ module.exports = () => ({
     }
     for (const row of list) {
       const dish = h.dishes.find((d) => d.id === row.id && d.live)
+      row.img = dish?.img || ''
       row.live = !!dish
       if (!m.status && dish && s.who === 2) row.name = dish.name
       if (!m.status && !row.live) row.selected = false
@@ -101,6 +108,7 @@ module.exports = () => ({
       home: h.name,
       chef: s.who === 2,
       dishes,
+      liveCount: dishes.filter((d) => d.live).length,
       menu,
       list,
       orders,
@@ -128,7 +136,7 @@ module.exports = () => ({
     try {
       persist(this.db)
     } catch (e) {
-      this.db = load()
+      this.db = load(this.data.people)
       this.refresh()
       return this.tip('存储空间不足，请清理后重试')
     }
@@ -206,6 +214,7 @@ module.exports = () => ({
         }
         return this.setData({
           modal: 'dish',
+          photoError: '',
           form: {
             wishId: n,
             name: w.name,
@@ -218,8 +227,10 @@ module.exports = () => ({
         })
       }
       case 'tab':
+        if (n === s.tab) return
         return this.refresh({ tab: n, modal: '' })
       case 'cat':
+        wx.pageScrollTo?.({ scrollTop: 0, duration: 0 })
         return this.refresh({ cat: n })
       case 'date':
         if (v !== s.date && [s.today, s.tomorrow].includes(v))
@@ -313,6 +324,7 @@ module.exports = () => ({
       }
       case 'edit':
         return this.setData({
+          photoError: '',
           modal: 'dish',
           form: {
             ...(this.h.dishes.find((x) => x.id === n) || {
@@ -327,6 +339,8 @@ module.exports = () => ({
         })
       case 'kind':
         return this.setData({ 'form.c': n })
+      case 'clear':
+        return this.setData({ 'form.img': '' })
       case 'photo':
         return wx.chooseMedia({
           count: 1,

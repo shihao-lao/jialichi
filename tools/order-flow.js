@@ -10,7 +10,15 @@ const auto = require('miniprogram-automator'),
       return (
         getApp().testMeals || {
           active: 0,
-          homes: [{ name: '验收厨房', dishes: [], meals: {}, wishes: [] }]
+          homes: [
+            {
+              name: '验收厨房',
+              samplesInstalled: true,
+              dishes: [],
+              meals: {},
+              wishes: []
+            }
+          ]
         }
       )
     })
@@ -80,7 +88,7 @@ const auto = require('miniprogram-automator'),
     assert.equal(await p.data('status'), 2)
     await identity(0)
     assert.equal((await p.$$('.plus')).length, 0)
-    await tap('.navitem', 1, true)
+    await tap('.navitem', 0, true)
     assert.equal((await p.data('final'))[0].name, '红烧肉')
     console.log('ready & locked PASS')
     assert.equal((await p.$$('.round-action')).length, 0)

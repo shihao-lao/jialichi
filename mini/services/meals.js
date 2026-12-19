@@ -9,6 +9,31 @@ const {
 const { refreshWishes } = require('./wishes')
 const { render, fetchDishes } = require('./dishes')
 const { confirmAction } = require('./members')
+// Load only the thumbnails used on this table. A slow photo must not delay ordering.
+async function tablePhotos(page, list) {
+  const valid = () =>
+    !page.closed && page.photoList === list && page.data.tab === 1
+  const dishes = await api(page.base + '/dishes')
+  if (!valid()) return
+  const images = new Map()
+  for (const [index, row] of list.entries()) {
+    const asset = dishes.find((d) => d.id === row.id)?.asset
+    if (!asset) continue
+    let img = page.tableImages?.get(asset)
+    if (!img) {
+      try {
+        img = (await api(page.base + '/assets/' + asset)).image
+      } catch (error) {
+        if (error.status === 404 || error.status >= 500) continue
+        throw error
+      }
+    }
+    if (!valid()) return
+    images.set(asset, img)
+    page.setData({ ['list[' + index + '].img']: img })
+  }
+  page.tableImages = images
+}
 function now(page) {
   return new Date(Date.now() + (page.clockOffset || 0))
 }
@@ -107,7 +132,7 @@ async function sync(
   const notice = removed
     ? '部分菜品已下架，请核对'
     : same && status && !s.status
-      ? '本轮已截止，请查看餐桌'
+      ? '本轮已截止，请查看首页'
       : same && !status && s.status
         ? '已重新开放点单'
         : !same && p.key && s.date === date && slot === s.slot
@@ -153,6 +178,11 @@ async function sync(
         ? 'cart'
         : ''
   })
+  p.photoList = list
+  if (s.tab === 1 && list.length)
+    tablePhotos(p, list).catch(() => {
+      // Orders and meal status remain usable without optional images.
+    })
   if (notice) wx.showToast({ title: notice, icon: 'none' })
 }
 function submitted(p) {

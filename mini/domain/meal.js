@@ -6,7 +6,15 @@ function calendar(selected, now = new Date()) {
   const today = day(now)
   const tomorrow = day(new Date(now.getTime() + 86400000))
   const future = selected === tomorrow
+  const date = future ? tomorrow : today
+  const weekday = '日一二三四五六'[new Date(date).getUTCDay()]
   return {
+    shortDate:
+      Number(date.slice(5, 7)) +
+      '月' +
+      Number(date.slice(8)) +
+      '日  星期' +
+      weekday,
     today,
     tomorrow,
     date: future ? tomorrow : today,

@@ -1,10 +1,9 @@
 const { baseUrl } = require('../config')
-const { api, message } = require('../services/api')
+const { api, message, authenticate } = require('../services/api')
 Page({
   data: {
     demo: !baseUrl,
     loading: false,
-    privacy: false,
     error: '',
     invited: false,
     retry: false
@@ -20,8 +19,8 @@ Page({
   tap(e) {
     const { a } = e.currentTarget.dataset
     if (this.data.loading) return
-    if (a === 'privacy') return this.setData({ privacy: !this.data.privacy })
-    if (a === 'demo' && !baseUrl) return wx.reLaunch({ url: '/pages/menu' })
+    if (a === 'privacy') return wx.navigateTo({ url: '/pages/privacy' })
+    if (a === 'demo' && !baseUrl) return wx.reLaunch({ url: '/pages/table' })
     if (a === 'login') return this.enter()
   },
   async enter() {
@@ -32,12 +31,13 @@ Page({
       })
     this.setData({ loading: true, error: '' })
     try {
+      if (!wx.getStorageSync('session')) await authenticate()
       const { homes } = await api('/me')
       if (this.closed) return
       const url = this.invite
         ? '/pages/family?invite=' + encodeURIComponent(this.invite)
         : homes.length
-          ? '/pages/menu'
+          ? '/pages/table'
           : '/pages/family'
       wx.reLaunch({
         url,

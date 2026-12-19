@@ -1,8 +1,8 @@
 <include src="../components/status.wxml"/>
 <view wx:if="{{ready}}" class="app"><include src="../components/header.wxml"/>
 <block wx:if="{{tab===3}}">
-<view class="heading">我的家庭</view>
-<view wx:if="{{inviteError}}" class="hint">{{inviteError}}<view class="btn" bindtap="tap" data-a="backHome" data-v="">返回我的家庭</view></view>
+
+<block wx:if="{{online}}"><view wx:if="{{inviteError}}" class="hint">{{inviteError}}<view class="btn" bindtap="tap" data-a="backHome" data-v="">返回我的家庭</view></view>
 <view wx:elif="{{invite}}" class="card">
 <view class="name">邀请加入「{{invite.name}}」</view>
 <view wx:if="{{invite.state==='new'}}" class="btn" bindtap="tap" data-a="apply">申请加入</view>
@@ -14,8 +14,9 @@
 <view class="hint">创建家庭，分享菜单。家人已经建好家庭了？可以直接加入。</view>
 <view class="btn" bindtap="tap" data-a="open" data-v="families">创建家庭</view><view class="dismiss" bindtap="tap" data-a="joinHelp" data-v="">加入家庭</view>
 <view wx:if="{{joinHelp}}" class="hint">请家人在「家庭」页生成邀请并发给你。打开微信聊天中的邀请卡片，点击「申请加入」。</view></view>
-<view wx:else class="card row">{{home}}</view>
-<include src="../components/members.wxml"/><block wx:if="{{!online}}"><view class="heading">切换体验身份</view>
+</block>
+<view wx:if="{{!online||hasFamily}}" class="card row">{{home}}</view>
+<navigator class="green line" url="/pages/privacy">用户隐私保护指引 ›</navigator><include src="../components/members.wxml"/><block wx:if="{{!online}}"><view class="heading">切换体验身份</view>
 <view wx:for="{{people}}" wx:key="*this" class="card row" bindtap="tap" data-a="who" data-v="{{index}}">{{item}} · {{index===2?'厨师':'家人'}}<view class="green">{{who===index?'使用中':'切换'}}</view></view>
 <view class="hint">本机演示 · 切换身份可模拟多人点单。家庭和订单仅保存在此设备，暂不支持微信邀请。</view>
 </block></block>

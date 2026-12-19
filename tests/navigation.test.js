@@ -16,7 +16,9 @@ test('邀请链接先登录，保留邀请，退出后不自动登录', async ()
     removeStorageSync: (k) => {
       delete storage[k]
     },
+    navigateTo: ({ url }) => assert.equal(url, '/pages/privacy'),
     reLaunch: ({ url }) => paths.push(url),
+    showModal: ({ success }) => success({ confirm: true }),
     login: ({ success }) => success({ code: 'temp' }),
     request: ({ url, method, success }) => {
       requests.push(method + ' ' + new URL(url).pathname)
@@ -38,10 +40,17 @@ test('邀请链接先登录，保留邀请，退出后不自动登录', async ()
   require('../mini/pages/login')
   login.setData = (patch) => Object.assign(login.data, patch)
   login.onLoad({ invite: 'abc' })
-  await login.tap({ currentTarget: { dataset: { a: 'login' } } })
+  await login.tap({ currentTarget: { dataset: { a: 'privacy' } } })
+  const enter = () => login.tap({ currentTarget: { dataset: { a: 'login' } } })
+  await Promise.all([enter(), enter()])
   assert.equal(paths[1], '/pages/family?invite=abc')
   assert.equal(storage.session, 'session')
-  await family.tap({ currentTarget: { dataset: { a: 'logout' } } })
+  const exit = () => family.tap({ currentTarget: { dataset: { a: 'logout' } } })
+  wx.showModal = ({ success }) => success({ confirm: false })
+  await exit()
+  assert.equal(storage.session, 'session')
+  wx.showModal = ({ success }) => success({ confirm: true })
+  await exit()
   assert.equal(paths[2], '/pages/login')
   assert.deepEqual(storage, {})
   assert.deepEqual(app.drafts, {})
@@ -50,4 +59,15 @@ test('邀请链接先登录，保留邀请，退出后不自动登录', async ()
     'GET /v1/me',
     'DELETE /v1/sessions'
   ])
+  await assert.rejects(require('../mini/services/api').api('/me'), {
+    status: 401
+  })
+  assert.equal(requests.length, 3)
+  login.setData({ loading: false })
+  login.onLoad()
+  await enter()
+  assert.equal(paths.at(-1), '/pages/family')
+  login.setData({ loading: false })
+  await login.onLoad()
+  assert.equal(requests.filter((x) => x === 'POST /v1/sessions').length, 2)
 })
