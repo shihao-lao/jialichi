@@ -1,0 +1,21 @@
+[Unit]
+Description=Jialichi test feedback
+
+[Service]
+DynamicUser=yes
+StateDirectory=jlc-test-inbox
+WorkingDirectory=/var/lib/jlc-test-inbox
+Environment=SITE_ORIGIN=http://127.0.0.1:18763 INBOX_PORT=18764
+ExecStart=/usr/bin/python3 -I /srv/jlc-preview/current/inbox.py
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=64M
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

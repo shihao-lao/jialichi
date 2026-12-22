@@ -1,0 +1,15 @@
+[Unit]
+Description=Jialichi private preview
+
+[Service]
+DynamicUser=yes
+ExecStart=/usr/bin/caddy run --config /etc/jlc-preview/preview.Caddyfile --adapter caddyfile
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+Restart=on-failure
+MemoryMax=96M
+
+[Install]
+WantedBy=multi-user.target

@@ -1,4 +1,4 @@
-name: Backend deployment
+name: Website and API deployment
 on:
   push:
     branches: [develop]
@@ -40,6 +40,12 @@ jobs:
       - run: npm ci --replace-registry-host=always --registry=https://registry.npmjs.org
       - run: npm run check
       - run: npm run build
+      - name: Validate preview scripts
+        if: github.event_name == 'push'
+        run: |
+          for script in site/*.js; do node --check "$script"; done
+          python3 -m py_compile site/server/inbox.py deploy/actions/unpack.py
+          bash -n deploy/actions/develop.sh
       - name: PostgreSQL integration
         env:
           DATABASE_URL: postgres://postgres:ephemeral-ci@127.0.0.1:5432/jialichi_test
@@ -61,9 +67,20 @@ jobs:
       - name: Build API on runner
         shell: bash
         run: |
+          cp package-lock.json "$RUNNER_TEMP/original-lock"
           sed -i 's|https://registry.npmmirror.com/|https://registry.npmjs.org/|g' package-lock.json
           docker build -t jlc-api:ci .
           id=$(docker create jlc-api:ci)
+          if [[ $GITHUB_EVENT_NAME == push ]]; then
+            docker cp "$id:/srv/dist" .
+            docker rm "$id"
+            cp "$RUNNER_TEMP/original-lock" package-lock.json
+            tar -cf "$RUNNER_TEMP/bundle.tar" package-lock.json dist/*.js server/migrations/*.sql \
+              site/{index.html,guide/index.html,feedback/index.html,server/inbox.py,*.js,*.css,pot.svg,img/*}
+            python3 deploy/actions/unpack.py "$RUNNER_TEMP/bundle.tar" "$RUNNER_TEMP/check"
+            du -h "$RUNNER_TEMP/bundle.tar"
+            exit 0
+          fi
           docker export "$id" | gzip -1 > "$RUNNER_TEMP/rootfs.gz"
           docker rm "$id"
           # Verify the flattened image before transmitting it to the host.
@@ -88,7 +105,15 @@ jobs:
           unset SSH_KEY SSH_KNOWN_HOSTS SSH_HOST
           ssh-keygen -y -f key >/dev/null
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
-          hash=$(sha256sum rootfs.gz | cut -d' ' -f1)
-          ssh -T -i key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 \
+          file=rootfs.gz
+          action=deploy
+          if [[ $GITHUB_EVENT_NAME == push ]]; then
+            file=bundle.tar
+            action=preview
+          fi
+          hash=$(sha256sum "$file" | cut -d' ' -f1)
+          echo "Sending $action $GITHUB_SHA"
+          ssh -T -i key -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+            -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$PWD/known_hosts" \
-            "root@$host" "deploy $GITHUB_SHA $hash" < rootfs.gz
+            "root@$host" "$action $GITHUB_SHA $hash" < "$file"

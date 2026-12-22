@@ -1,0 +1,17 @@
+{
+	admin off
+	auto_https off
+}
+
+http://127.0.0.1:18763 {
+	bind 127.0.0.1
+	root * /srv/jlc-preview/current/site
+	header Cache-Control no-store
+	header X-Robots-Tag noindex
+	request_body /api/feedback {
+		max_size 8192
+	}
+	reverse_proxy /api/feedback 127.0.0.1:18764
+	reverse_proxy /v1/* 127.0.0.1:3409
+	file_server
+}
