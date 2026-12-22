@@ -39,6 +39,9 @@ touch "$keys"
 chmod 600 "$keys"
 for env in develop production; do
   line="restrict,command=\"/usr/local/sbin/jlc-receive $env\" $(cat "$env.pub")"
+  if [[ $env == develop && -x /usr/local/sbin/jlc-develop ]]; then
+    line="restrict,command=\"/usr/local/sbin/jlc-develop\" $(cat "$env.pub")"
+  fi
   grep -qxF "$line" "$keys" || printf '\n%s\n' "$line" >> "$keys"
 done
 echo 'JLC DEPLOY KEYS READY'
