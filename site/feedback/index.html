@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fff9ec">
+<title>问题反馈 · 家里吃小餐桌</title>
+<meta name="description" content="在微信里和家人一起安排三餐。把拿手菜放进自家菜单，家人选菜、备注口味，做饭的人一眼看清今晚要做什么。">
+<link rel="canonical" href="https://kamid.me/feedback/">
+<link rel="icon" href="/pot.svg">
+<link rel="preload" as="font" href="/img/display.ttf" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/home.css?v=3">
+<script src="/feedback.js?v=3" defer></script>
+</head>
+<body id="top" class="feedback">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+<symbol id="bowl" viewBox="0 0 24 24"><path d="M2 12h20q-1 9-10 9T2 12Zm6 10h8M6 9c3-2-2-3 1-6m5 6c3-3-2-4 1-7m4 7c3-2-2-3 1-6"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+</defs></svg>
+<header><nav class="wrap" aria-label="主导航">
+<a class="brand" href="/"><img src="/pot.svg" width="54" height="45" alt="">家里吃</a>
+<div class="links"><a href="/">首页</a><a href="/guide/">怎么用</a><a href="/feedback/" aria-current="page">问题反馈</a></div><a class="pill small" href="/guide/#try">试试点菜<svg aria-hidden="true"><use href="#arrow"/></svg></a></nav></header>
+<main>
+<div class="post wrap">
+<div><h1>给厨房<br>捎张纸条。</h1><p>哪里用得不顺手？还想加什么功能？<br>写下来，帮我们把小餐桌做得更好。</p>
+<div class="envelope" aria-hidden="true"><div><img src="/pot.svg" alt="" width="108"></div></div></div>
+<form method="post" action="/api/feedback">
+<fieldset><legend>你想聊什么？</legend>
+<label><input type="radio" name="kind" value="使用问题" checked><span>使用问题</span></label><label><input type="radio" name="kind" value="功能建议" ><span>功能建议</span></label><label><input type="radio" name="kind" value="其他" ><span>其他</span></label></fieldset>
+<label for="message">具体说说</label>
+<textarea id="message" name="message" required maxlength="1000" rows="6" placeholder="你在哪一步遇到了问题？当时看到了什么？"></textarea>
+<div class="counter"><span>请勿填写密码、手机号等个人信息。</span><output>0 / 1000</output></div>
+<p class="privacy">匿名提交，仅供项目维护者排查问题和改进功能。纸条保存在服务器上，不会公开展示。</p>
+<button class="pill primary" type="submit">送出纸条 <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+<div role="alert"></div>
+</form>
+<section class="thanks" hidden tabindex="-1"><img src="/pot.svg" width="110" alt=""><h2>纸条收到了！</h2><p></p><button class="pill small">再写一张</button></section>
+</div></main><footer><div class="wrap"><a class="brand" href="/"><img src="/pot.svg" width="42" alt="">家里吃</a><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">鄂ICP备2026078097号-1</a><a href="#top">回到顶部 <svg><use href="#arrow"/></svg></a></div></footer>
+</body></html>

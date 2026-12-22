@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fff9ec">
+<title>怎么用 · 家里吃小餐桌</title>
+<meta name="description" content="在微信里和家人一起安排三餐。把拿手菜放进自家菜单，家人选菜、备注口味，做饭的人一眼看清今晚要做什么。">
+<link rel="canonical" href="https://kamid.me/guide/">
+<link rel="icon" href="/pot.svg">
+<link rel="preload" as="font" href="/img/display.ttf" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/home.css?v=3">
+<script src="/home.js?v=3" defer></script>
+</head>
+<body id="top" class="guide">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></symbol>
+<symbol id="bowl" viewBox="0 0 24 24"><path d="M2 12h20q-1 9-10 9T2 12Zm6 10h8M6 9c3-2-2-3 1-6m5 6c3-3-2-4 1-7m4 7c3-2-2-3 1-6"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+</defs></svg>
+<header><nav class="wrap" aria-label="主导航">
+<a class="brand" href="/"><img src="/pot.svg" width="54" height="45" alt="">家里吃</a>
+<div class="links"><a href="/">首页</a><a href="/guide/" aria-current="page">怎么用</a><a href="/feedback/">问题反馈</a></div><a class="pill small" href="/guide/#try">试试点菜<svg aria-hidden="true"><use href="#arrow"/></svg></a></nav></header>
+<main>
+<section id="how"><div class="wrap"><h1>一桌家常菜，怎么点？</h1>
+<div class="steps">
+<article><i>1</i><div><h3>把家人请进来</h3><p>创建家庭后，大厨在「我的」生成 24 小时邀请，发给微信好友。家人打开邀请并申请，管理员同意后就能一起点菜。每人一次只能加入一个家庭。</p></div></article>
+<article><i>2</i><div><h3>上架拿手菜</h3><p>大厨进入「厨房」，填上菜名、分类和用时，配上照片，保存并上架。哪道菜暂时做不了，点「下架」即可保留菜品，之后再上架。</p></div></article>
+<article><i>3</i><div><h3>选好这顿吃什么</h3><p>家人在「点菜」选日期和餐次，挑菜、留口味。大厨在「首页」查看合并后的清单，点「确认菜单」，做好后点「开饭啦！」。</p></div></article>
+</div><a class="pill small" href="#try">跟着试一遍 <svg aria-hidden="true"><use href="#arrow"/></svg></a></div></section>
+<section id="try" class="wrap">
+<div class="trytop"><div><h2>试着点一道菜。</h2><p>点菜名选中，再点一次取消。加入清单后，还能修改或撤回。</p></div>
+<div class="switch" role="group" aria-label="体验餐次"><button>早餐</button><button>午餐</button><button>晚餐</button></div></div>
+<div class="demo">
+<div class="your"><div id="choices"></div>
+<label for="note">留给大厨的话</label>
+<input id="note" type="text" maxlength="40" placeholder="比如，今天想吃清淡一点" autocomplete="off">
+<button id="send" class="pill primary"></button>
+<small>网页模拟体验，刷新后重置，不会发送给家人。</small>
+</div>
+<div class="board">
+<aside><div class="ticket"><span id="meal"></span><b>大厨的清单</b><svg><use href="#bowl"/></svg></div>
+<div id="receipt" aria-live="polite"></div><div class="sum" id="sum"></div>
+</aside>
+</div>
+</div>
+</section>
+<section id="faq"><div class="wrap qa">
+<div><h2>常见问题</h2><a class="ask" href="/feedback/">还有疑问？写张纸条 →</a><img src="/pot.svg" width="120" alt="" loading="lazy"></div>
+<div class="questions">
+<details open><summary>怎样和家人一起用？</summary><p>这里可以先试一试点菜流程。微信小程序「家里吃小餐桌」正在准备上线，开放后会在这里公布入口。</p></details>
+<details><summary>谁能看到我家的菜单？</summary><p>在小程序里，只有加入同一家庭的成员才能看到自家菜单。收到邀请后还要申请，管理员同意后才能加入。</p></details>
+<details><summary>能提前点明天的菜吗？</summary><p>可以。切换到明天，再选择早餐、午餐或晚餐。大厨确认前，你还可以修改或者撤回自己的点菜记录。</p></details>
+<details><summary>能在这里下单叫外卖吗？</summary><p>家里吃只帮家人商量在家做什么菜，没有商家接单、支付和配送服务。</p></details>
+</div></div></section>
+</main><footer><div class="wrap"><a class="brand" href="/"><img src="/pot.svg" width="42" alt="">家里吃</a><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">鄂ICP备2026078097号-1</a><a href="#top">回到顶部 <svg><use href="#arrow"/></svg></a></div></footer>
+</body></html>

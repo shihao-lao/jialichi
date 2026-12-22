@@ -1,0 +1,17 @@
+www.kamid.me {
+	redir https://kamid.me{uri} permanent
+}
+
+kamid.me {
+	root * /srv/jialichi-home
+	encode gzip
+	header X-Content-Type-Options nosniff
+	@inbox path /api/feedback
+	request_body @inbox {
+		max_size 8192
+	}
+	reverse_proxy @inbox 127.0.0.1:18762 {
+		header_up X-Inbox-Client {remote_host}
+	}
+	file_server
+}
