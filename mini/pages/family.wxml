@@ -1,23 +1,53 @@
-<include src="../components/status.wxml"/>
-<view wx:if="{{ready}}" class="app"><include src="../components/header.wxml"/>
-<block wx:if="{{tab===3}}">
-
-<block wx:if="{{online}}"><view wx:if="{{inviteError}}" class="hint">{{inviteError}}<view class="btn" bindtap="tap" data-a="backHome" data-v="">返回我的家庭</view></view>
-<view wx:elif="{{invite}}" class="card">
-<view class="name">邀请加入「{{invite.name}}」</view>
-<view wx:if="{{invite.state==='new'}}" class="btn" bindtap="tap" data-a="apply">申请加入</view>
-<block wx:elif="{{invite.state==='pending'}}"><view class="hint">已提交申请，等待家人同意</view><view class="btn" bindtap="tap" data-a="retry" data-v="">刷新状态</view></block>
-<view wx:else class="hint">{{invite.state==='revoked'?'邀请已撤销':invite.state==='expired'?'邀请已过期':invite.state==='rejected'?'申请未通过':'申请已结束'}}，请联系家人。</view>
-<view class="dismiss" bindtap="tap" data-a="backHome" data-v="">返回我的家庭</view></view>
-<view wx:elif="{{online&&!hasFamily}}" class="card">
-<view class="name">和家人一起点菜</view>
-<view class="hint">创建家庭，分享菜单。家人已经建好家庭了？可以直接加入。</view>
-<view class="btn" bindtap="tap" data-a="open" data-v="families">创建家庭</view><view class="dismiss" bindtap="tap" data-a="joinHelp" data-v="">加入家庭</view>
-<view wx:if="{{joinHelp}}" class="hint">请家人在「家庭」页生成邀请并发给你。打开微信聊天中的邀请卡片，点击「申请加入」。</view></view>
-</block>
-<view wx:if="{{!online||hasFamily}}" class="card row">{{home}}</view>
-<navigator class="green line" url="/pages/privacy">用户隐私保护指引 ›</navigator><include src="../components/members.wxml"/><block wx:if="{{!online}}"><view class="heading">切换体验身份</view>
-<view wx:for="{{people}}" wx:key="*this" class="card row" bindtap="tap" data-a="who" data-v="{{index}}">{{item}} · {{index===2?'厨师':'家人'}}<view class="green">{{who===index?'使用中':'切换'}}</view></view>
-<view class="hint">本机演示 · 切换身份可模拟多人点单。家庭和订单仅保存在此设备，暂不支持微信邀请。</view>
-</block></block>
-<include src="../components/footer.wxml"/></view>
+<page-meta page-style="{{modal?'overflow:hidden':''}}"/>
+<view class="app">
+  <include src="../components/account.wxml"/>
+  <block wx:if="{{!online}}"><include src="../components/profile.wxml"/></block>
+  <block wx:if="{{online}}">
+    <view class="profile-body">
+      <include src="../components/status.wxml"/>
+      <block wx:if="{{ready}}">
+        <view wx:if="{{inviteError}}" class="paper join-card">
+          <view class="diary-title">无法加入家庭</view>
+          <view class="join-copy">{{inviteError}}</view>
+          <view class="btn" bindtap="tap" data-a="backHome">返回我的家庭</view>
+        </view>
+        <view wx:elif="{{invite}}" class="paper card join-card">
+          <image class="letter-art" src="/assets/letter.svg" mode="aspectFit"/>
+          <view class="diary-title">邀请你加入「{{invite.name}}」</view>
+          <block wx:if="{{invite.state==='new'}}">
+            <view class="join-copy">管理员同意后，就可以一起点菜了。</view>
+            <view class="btn" bindtap="tap" data-a="apply">{{pendingAction==='apply'?'正在申请…':'申请加入'}}</view>
+          </block>
+          <block wx:elif="{{invite.state==='pending'}}">
+            <view class="join-copy">已提交申请，等待家人同意</view>
+            <view class="btn" bindtap="tap" data-a="retry" data-v="application">{{retrying==='application'?'刷新中…':'刷新状态'}}</view>
+          </block>
+          <view wx:else class="join-copy">{{invite.state==='revoked'?'邀请已撤销':invite.state==='expired'?'邀请已过期':invite.state==='rejected'?'申请未通过':'申请已结束'}}，请联系家人。</view>
+          <view class="join-help" bindtap="tap" data-a="backHome">返回我的家庭</view>
+        </view>
+        <view wx:elif="{{!hasFamily}}" class="paper join-card">
+          <image class="letter-art" mode="aspectFit" src="/assets/house.svg"/>
+          <view class="diary-title">和家人一起点菜</view>
+          <view class="join-copy">建好家庭，添几道拿手菜，就能邀请家人来点餐了。</view>
+          <view class="btn" bindtap="tap" data-a="open" data-v="families">创建家庭</view>
+          <view class="join-help" bindtap="tap" data-a="joinHelp">{{joinHelp?'收起加入说明':'加入已有家庭'}}</view>
+          <view wx:if="{{joinHelp}}" class="hint">请大厨在「我的」里点「邀请家人」，发给你一张微信邀请卡。打开卡片后，点「申请加入」。</view>
+        </view>
+        <block wx:else><include src="../components/members.wxml"/></block>
+      </block>
+      <view class="paper preferences">
+        <navigator class="row preference" url="/pages/privacy">
+          <image src="/assets/shield.svg"/>用户隐私保护指引<view class="chevron"></view>
+        </navigator>
+        <button open-type="feedback" class="row preference feedback">
+          <image src="/assets/feedback.svg"/>意见反馈<view class="chevron"></view>
+        </button>
+        <view class="row preference" bindtap="tap" data-a="clearCache">
+          <image src="/assets/clean.svg"/>清理本机缓存<view class="chevron"></view>
+        </view>
+      </view>
+      <view class="paper exit-row" bindtap="tap" data-a="logout" aria-role="button">{{pendingAction==='logout'?'退出中…':'退出登录'}}</view>
+    </view>
+  </block>
+  <include src="../components/footer.wxml"/>
+</view>

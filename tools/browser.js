@@ -123,7 +123,9 @@ function Page(p) {
   Object.assign(p.data, {
     guide: false,
     submitting: false,
-    progress: '',
+    pendingAction: '',
+    pendingTarget: '',
+    photoBusy: false,
     error: '',
     photoError: '',
     photoDenied: false

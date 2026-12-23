@@ -1,33 +1,34 @@
 <block wx:if="{{tab===3}}">
-  <div class="mast mast-3">
-    <div class="row account" bindtap="tap" data-a="profile">
-      <div class="portrait portrait-{{who}}">
-        <img
-          wx:if="{{chef}}"
-          src="/assets/chef.svg"
-          alt=""
-        />{{chef?'':people[who].slice(0,1)}}
-      </div>
-      <div class="grow">
-        <div class="account-name">{{people[who]}}</div>
-        <div class="account-home">
-          <img class="inline-icon" src="/assets/house.svg" alt="" />{{home}}
-        </div>
-      </div>
-      <div class="row profile-edit">
-        <img src="/assets/pencil.svg" alt="" />编辑资料
+  <div
+    class="paper row home-line preference"
+    bindtap="tap"
+    data-a="open"
+    data-v="myFamily"
+    aria-label="我的家庭，{{home}}，{{people.length}} 位成员，切换体验身份"
+  >
+    <img class="home-icon" src="/assets/house.svg" alt="" />
+    <div class="grow">
+      <div class="household-name">{{home}}</div>
+      <div class="muted">
+        {{chef?'家庭大厨':'家人'}} · {{people.length}} 位成员
       </div>
     </div>
+    <div class="avatar-list">
+      <div wx:for="{{people}}" class="portrait portrait-{{index}}">
+        {{item[0]}}
+      </div>
+    </div>
+    <div class="chevron"></div>
   </div>
   <div class="paper diary">
-    <div class="row">
+    <div class="row diary-head">
       <div class="diary-title">饮食记录</div>
       <div
         class="row date-link"
         bindtap="tap"
         data-a="month"
         data-v="0"
-        aria-label="打开日历"
+        aria-label="{{logLabel}}，打开日历"
       >
         <img src="/assets/calendar.svg" alt="" />{{logLabel}}
       </div>
@@ -39,6 +40,7 @@
         bindtap="tap"
         data-a="logDay"
         data-v="{{item.id}}"
+        aria-role="button"
         aria-label="{{item.label}}"
         aria-pressed="{{item.id===logDate}}"
       >
@@ -51,12 +53,15 @@
       bindtap="tap"
       data-a="logMeal"
       data-v="{{index}}"
+      aria-role="button"
+      aria-label="{{slots[index]}}，{{item.text||'记一餐'}}"
     >
+      <div class="meal-track">
+        <img src="/assets/meal{{index}}.svg" alt="" />
+      </div>
       <div class="grow">
         <div class="row meal-label">
-          <img src="/assets/meal{{index}}.svg" alt="" />{{slots[index]}}<span
-            wx:if="{{item.sample}}"
-            class="sample-mark"
+          {{slots[index]}}<span wx:if="{{item.sample}}" class="sample-mark"
             >示例</span
           >
         </div>
@@ -65,20 +70,18 @@
         </div>
       </div>
       <block wx:if="{{item.text}}">
-        <div class="food-shots">
+        <div wx:if="{{item.images.length}}" class="food-shots">
           <img wx:for="{{item.images}}" src="{{item}}" alt="" />
         </div>
         <div class="chevron"></div>
       </block>
-      <div wx:if="{{!item.text}}" class="record-add">＋ 记一餐</div>
+      <div wx:if="{{!item.text}}" class="record-add">
+        <div class="plus-mark"></div>
+        记一餐
+      </div>
     </div>
   </div>
   <div class="paper preferences">
-    <div class="row preference" bindtap="tap" data-a="open" data-v="myFamily">
-      <img src="/assets/family.svg" alt="" />我的家庭
-      <div class="muted summary">{{home}} · {{people.length}} 人</div>
-      <div class="chevron"></div>
-    </div>
     <div class="row preference" bindtap="tap" data-a="taste">
       <img src="/assets/kind2.svg" alt="" />口味与忌口
       <div class="muted summary">{{tasteSummary||'去设置'}}</div>
@@ -86,7 +89,9 @@
     </div>
     <div class="row preference" bindtap="tap" data-a="preferences">
       <img src="/assets/settings.svg" alt="" />个人设置
-      <div class="muted summary">默认餐次、记录显示</div>
+      <div class="muted summary">
+        默认{{slots[defaultMeal]}} · {{showExamples?'显示示例':'仅看自己'}}
+      </div>
       <div class="chevron"></div>
     </div>
   </div>

@@ -87,31 +87,189 @@ test('无家庭、邀请申请、重新进入恢复待审，批准后进入点�
   await back.refresh()
   assert.deepEqual(f.paths, ['/pages/menu'])
 })
-test('C1 仅明确点击邀请按钮才分享邀请链接，撤销后停止使用', async () => {
+function familyFixture(role = 'chef') {
   const f = fixture(3)
-  f.profile.homes[0].role = 'chef'
-  let invites = []
+  f.profile.homes[0].role = role
+  f.group = {
+    members: [
+      { uid: 'u', name: f.profile.name, role },
+      { uid: 'b', name: '小米', role: 'member' }
+    ],
+    pending: [],
+    invites: [],
+    canInvite: role !== 'member'
+  }
   f.respond = (o) => {
     let data
-    if (o.url.endsWith('/members')) data = { members: [], pending: [], invites }
+    if (o.url.endsWith('/members')) data = f.group
     else if (o.url.endsWith('/invites')) {
-      invites = [{ id: 'i' }]
-      data = { id: 'i', token: 'code' }
-    } else if (o.method === 'DELETE') {
-      invites = []
+      f.group.invites = [{ id: 'i', until: '05-01 13:15' }]
+      data = { id: 'i', token: 'secret-card' }
+    } else if (o.method === 'DELETE' && o.url.endsWith('/invites/i')) {
+      f.group.invites = []
       data = { ok: true }
     } else return false
-    o.success({ statusCode: 200, data: { data } })
+    o.success({ statusCode: 200, data: { data: structuredClone(data) } })
     return true
   }
-  const { p } = f
+  f.share = (id = 'share-family') =>
+    f.p.onShareAppMessage({ from: 'button', target: { id } }).path
+  return f
+}
+test('C1 仅点击邀请按钮才分享邀请，取消撤销保留卡片，确认后失效', async () => {
+  const { p, calls, share } = familyFixture()
+  await p.onLoad()
+  assert.equal(share(), '/pages/menu')
+  assert.ok(!calls.some((o) => o.method === 'POST'))
+  await Promise.all([p.click('invite'), p.click('invite')])
+  assert.equal(share(), '/pages/family?invite=secret-card')
+  for (const origin of [
+    { from: 'menu' },
+    { from: 'button', target: { id: 'share-family' } }
+  ])
+    assert.equal(p.onShareAppMessage(origin).imageUrl, '/assets/share.png')
+  assert.equal(p.data.shareUntil, '05-01 13:15')
+  assert.equal(p.data.inviteCount, 1)
+  assert.ok(!JSON.stringify(p.data).includes('secret-card'))
+  assert.equal(share('other'), '/pages/menu')
+  assert.equal(p.onShareAppMessage({ from: 'menu' }).path, '/pages/menu')
+  await p.click('hideInvite')
+  assert.equal(share(), '/pages/menu')
+  await p.click('invite')
+  assert.equal(calls.filter((o) => o.method === 'POST').length, 1)
+  let confirm = false
+  wx.showModal = ({ success }) => success({ confirm })
+  await p.click('revoke', 'i')
+  assert.equal(share(), '/pages/family?invite=secret-card')
+  assert.ok(!calls.some((o) => o.method === 'DELETE'))
+  confirm = true
+  await p.click('revoke', 'i')
+  assert.equal(calls.filter((o) => o.method === 'DELETE').length, 1)
+  assert.equal(share(), '/pages/menu')
+})
+test('C1 远端撤销邀请后刷新失效，家庭满员不再生成邀请', async () => {
+  const { p, calls, share, group } = familyFixture()
   await p.onLoad()
   await p.click('invite')
-  const card = () => p.onShareAppMessage({ from: 'button' })
-  assert.equal(card().path, '/pages/family?invite=code')
-  assert.equal(p.onShareAppMessage({ from: 'menu' }).path, '/pages/menu')
-  await p.click('revoke', 'i')
-  assert.equal(card().path, '/pages/menu')
+  group.invites = []
+  await p.refresh()
+  assert.equal(share(), '/pages/menu')
+  assert.equal(p.data.shareId, '')
+  assert.equal(p.data.inviteCount, 0)
+  group.canInvite = false
+  await p.refresh()
+  await p.click('invite')
+  assert.equal(p.data.canInvite, false)
+  assert.equal(calls.filter((o) => o.method === 'POST').length, 1)
+})
+test('C1 邀请断网时只提示当前操作，重试沿用请求号', async () => {
+  const f = familyFixture()
+  const { p, share, calls } = f
+  await p.onLoad()
+  const respond = f.respond
+  f.respond = (o) => {
+    if (!o.url.endsWith('/invites')) return respond(o)
+    o.fail()
+    return true
+  }
+  const pending = p.click('invite')
+  assert.equal(p.data.pendingAction, 'invite')
+  await pending
+  assert.equal(p.data.pendingAction, '')
+  assert.match(p.data.shareError, /网络/)
+  assert.equal(p.data.error, '')
+  assert.equal(share(), '/pages/menu')
+  f.respond = respond
+  await p.click('invite')
+  const posts = calls.filter((o) => o.method === 'POST')
+  assert.equal(posts.length, 2)
+  assert.equal(posts[0].header['X-Request-Id'], posts[1].header['X-Request-Id'])
+  assert.equal(p.data.shareError, '')
+  assert.equal(share(), '/pages/family?invite=secret-card')
+})
+test('我的页面自动同步静默，编辑昵称保留输入，保存时只提交修剪后的昵称', async () => {
+  const f = familyFixture('member')
+  const { p, calls } = f
+  await p.onLoad()
+  const poll = p.refresh()
+  assert.equal(p.data.ready, true)
+  assert.equal(p.data.pendingAction, '')
+  assert.ok(!p.data.progress)
+  await poll
+  await p.click('profile')
+  assert.equal(p.data.nickname, f.profile.name)
+  p.input({
+    currentTarget: { dataset: { k: 'nickname' } },
+    detail: { value: '  小米粒  ' }
+  })
+  await p.refresh()
+  assert.equal(p.data.nickname, '  小米粒  ')
+  const respond = f.respond
+  f.respond = (o) => {
+    if (o.header['X-Jlc-Action'] !== 'update') return respond(o)
+    f.profile.name = o.data.name
+    o.success({ statusCode: 200, data: { data: { ok: true } } })
+    return true
+  }
+  const save = p.click('nickname')
+  assert.equal(p.data.pendingAction, 'nickname')
+  await save
+  await p.busy
+  const edits = calls.filter((o) => o.header['X-Jlc-Action'] === 'update')
+  assert.equal(edits.length, 1)
+  assert.ok(edits[0].url.endsWith('/me'))
+  assert.deepEqual(edits[0].data, { name: '小米粒' })
+  assert.equal(p.data.display, '小米粒')
+  assert.equal(p.data.modal, '')
+  assert.equal(p.data.pendingAction, '')
+})
+test('我的家庭展示准确人数和申请数，家庭满员时保留申请，空出名额后才能批准', async () => {
+  const f = familyFixture('admin')
+  const { p, group, calls } = f
+  group.pending = [{ id: 'req', name: '小橘' }]
+  group.canInvite = false
+  await p.onLoad()
+  assert.equal(p.data.memberCount, 2)
+  assert.equal(p.data.requestCount, 1)
+  await p.click('approve', 'req')
+  assert.ok(!calls.some((o) => o.url.endsWith('/join-requests/req')))
+  group.canInvite = true
+  await p.refresh()
+  const respond = f.respond
+  f.respond = (o) => {
+    if (!o.url.endsWith('/join-requests/req')) return respond(o)
+    assert.equal(o.data.approve, true)
+    group.members.push({ uid: 'new', name: '小橘', role: 'member' })
+    group.pending = []
+    o.success({ statusCode: 200, data: { data: { ok: true } } })
+    return true
+  }
+  await p.click('approve', 'req')
+  assert.equal(p.data.memberCount, 3)
+  assert.equal(p.data.requestCount, 0)
+})
+test('仅管理员能展开其他成员的管理操作，成员离开或管理员降级时收起', async () => {
+  const { p, group, profile } = familyFixture('admin')
+  await p.onLoad()
+  await p.click('manageMember', 'u')
+  assert.ok(!p.data.managingUid)
+  await p.click('manageMember', 'b')
+  assert.equal(p.data.managingUid, 'b')
+  await p.click('manageMember', 'b')
+  assert.ok(!p.data.managingUid)
+  await p.click('manageMember', 'b')
+  const member = group.members.pop()
+  await p.refresh()
+  assert.ok(!p.data.managingUid)
+  group.members.push(member)
+  await p.refresh()
+  await p.click('manageMember', 'b')
+  assert.equal(p.data.managingUid, 'b')
+  profile.homes[0].role = group.members[0].role = 'chef'
+  await p.refresh()
+  assert.ok(!p.data.managingUid)
+  await p.click('manageMember', 'b')
+  assert.ok(!p.data.managingUid)
 })
 test('同名家庭分别申请，刷新仍展示当前邀请的审批结果', async () => {
   const f = fixture(3)

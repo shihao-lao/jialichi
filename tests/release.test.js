@@ -35,6 +35,21 @@ test('F2 体验包只包含联网运行文件，不能夹带演示身份、本�
     )
   }
   assert.match(read('mini/pages/page.js'), /require\('\.\/online'\)/)
+  const family = read('mini/pages/family.wxml')
+  assert.match(family, /components\/account\.wxml/)
+  assert.doesNotMatch(family, /components\/profile\.wxml/)
+  assert.doesNotMatch(read('mini/components/footer.wxml'), /profile-sheets/)
+  assert.match(read('mini/components/account.wxml'), /data-a="profile"/)
+  assert.match(read('mini/pages/family.wxss'), /household\.wxss/)
+  assert.ok(read('mini/pages/household.wxss'))
+  for (const template of [
+    family,
+    read('mini/components/account.wxml'),
+    read('mini/components/members.wxml')
+  ]) {
+    for (const [, src] of template.matchAll(/src="(\/assets\/[^"]+)"/g))
+      assert.ok(fs.existsSync(path.join(dir, 'mini', src)), src)
+  }
   assert.match(read('mini/config.js'), /https:\/\/api\.jlc-fixture\.cn/)
   for (const route of JSON.parse(read('mini/app.json')).pages) {
     assert.ok(read('mini/' + route + '.js'))

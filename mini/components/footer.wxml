@@ -1,13 +1,18 @@
 <view wx:if="{{!online||hasFamily}}" class="nav row">
   <view wx:for="{{tabs}}" wx:key="id" wx:if="{{!online||chef||item.id!==2}}" class="navitem {{tab===item.id?'active':''}}" bindtap="tap" data-a="tab" data-v="{{item.id}}" aria-role="button">
-    <image class="icon" src="/assets/nav{{item.id}}{{tab===item.id?'-active':''}}.svg"/>{{item.label}}
+    <image class="icon" src="/assets/{{item.id===3?'person':'nav'+item.id}}{{tab===item.id?'-active':''}}.svg"/>{{item.label}}
   </view>
 </view>
 <block wx:if="{{modal}}">
 <view class="mask" bindtap="tap" data-a="open" data-v=""></view>
 <view class="sheet"><view class="close" bindtap="tap" data-a="open" data-v="" aria-label="关闭">×</view>
 <view wx:if="{{error}}" class="hint">{{error}}</view>
-<view wx:if="{{progress}}" class="green">{{progress}}</view>
+<block wx:if="{{online&&modal==='nickname'}}">
+<view class="heading">编辑资料</view>
+<label>我的昵称<input maxlength="16" value="{{nickname}}" placeholder="输入昵称" data-k="nickname" bindinput="input"/></label>
+<view class="btn" bindtap="tap" data-a="nickname">{{pendingAction==='nickname'?'保存中…':'保存'}}</view>
+</block>
+<block wx:if="{{!online&&tab===3}}"><include src="../components/profile-sheets.wxml"/></block>
 <block wx:if="{{modal==='history'}}">
 <view class="heading">{{dateLabel}}{{slots[slot]}} · 历史记录</view>
 <view wx:for="{{history}}" wx:key="round" class="line"><view class="name">第{{item.round}}轮 · 已开饭</view>
@@ -17,7 +22,7 @@
 <view class="heading">{{modal==='reopen'?'重新开放点单？':'开启新一轮？'}}</view>
 <view class="green">{{dateLabel}}{{slots[slot]}} · 第{{round}}轮</view>
 <view class="hint">{{modal==='reopen'?'保留家人的点单和留言，取消这次菜单确认。加菜后，大厨需要再次确认菜单。':'本轮菜单和点单会保存在历史记录中，不能再修改。下一轮从空单开始，家庭菜品不变。'}}</view>
-<view class="btn" bindtap="tap" data-a="{{modal}}" data-v="0">{{modal==='reopen'?'确认重新开放':'开启第'+(round+1)+'轮'}}</view>
+<view class="btn" bindtap="tap" data-a="{{modal}}" data-v="0">{{pendingAction===modal?'处理中…':modal==='reopen'?'确认重新开放':'开启第'+(round+1)+'轮'}}</view>
 <view class="dismiss" bindtap="tap" data-a="open" data-v="">取消</view></block>
 <block wx:if="{{!online&&modal==='confirm'}}">
 <view class="heading">确认菜单？</view>
@@ -28,7 +33,7 @@
 <block wx:if="{{modal==='cancel'}}">
 <view class="heading">撤回{{dateLabel}}{{slots[slot]}}的点单？</view>
 <view class="hint">本轮你选的菜和留言会一起撤回，之后可以重新点菜。</view>
-<view class="btn" bindtap="tap" data-a="cancel" data-v="0">确认撤单</view>
+<view class="btn" bindtap="tap" data-a="cancel" data-v="0">{{pendingAction==='cancel'?'撤单中…':'确认撤单'}}</view>
 <view class="dismiss" bindtap="tap" data-a="open" data-v="">保留点单</view></block>
 <block wx:if="{{modal==='cart'}}"><view class="heading">{{dateLabel}}{{slots[slot]}} · 已选 {{pickedCount}} 道</view>
 <view wx:for="{{picked}}" wx:key="id" class="row line" bindtap="tap" data-a="pick" data-v="{{item.id}}"><image class="tiny" mode="aspectFill" src="{{item.img||(online&&item.photoKey&&photos[item.photoKey])||'/assets/pot.svg'}}"/><view class="grow">{{item.name}}</view><view class="muted">移除</view></view>
@@ -36,16 +41,16 @@
 <view wx:if="{{pickedCount}}" class="btn" bindtap="tap" data-a="submit" data-v="0">{{submitting?'正在提交…':mine?'更新我的点单':'提交点单'}}</view></block>
 <block wx:if="{{online&&!hasFamily&&modal==='families'}}"><view class="heading">创建家庭</view>
 <view class="hint">每人只能加入一个家庭。创建后，其他入家申请将失效。</view>
-<input placeholder="输入新家庭名称" maxlength="12" data-k="newHome" bindinput="input"/><view class="btn" bindtap="tap" data-a="create" data-v="0">创建家庭</view></block>
+<input placeholder="输入新家庭名称" maxlength="12" data-k="newHome" bindinput="input"/><view class="btn" bindtap="tap" data-a="create" data-v="0">{{pendingAction==='create'?'创建中…':'创建家庭'}}</view></block>
 <block wx:if="{{modal==='wish'}}"><view class="heading">想吃什么？</view><view class="muted">意向只发给大厨。等大厨上架后，再到菜单里点菜。</view>
 <input placeholder="想吃的菜名" maxlength="16" data-k="wishName" value="{{wishName}}" bindinput="input"/>
 <input placeholder="口味或做法（可选）" maxlength="80" data-k="wishNote" value="{{wishNote}}" bindinput="input"/>
-<view class="btn" bindtap="tap" data-a="sendWish" data-v="0">发给大厨</view></block>
+<view class="btn" bindtap="tap" data-a="sendWish" data-v="0">{{pendingAction==='sendWish'?'发送中…':'发给大厨'}}</view></block>
 <block wx:if="{{modal==='dish'}}"><view class="heading">{{form.id?'编辑':'上传'}}菜品</view>
 <view class="photo-pick" bindtap="tap" data-a="photo" data-v="0">
 <image wx:if="{{form.img}}" class="photo-preview" mode="aspectFill" src="{{form.img}}"/>
 <image wx:if="{{!form.img}}" class="camera" src="/assets/camera.svg"/>
-<view>{{form.img?'更换照片':'拍照或从相册选择'}}</view></view>
+<view>{{photoBusy?'处理图片中…':form.img?'更换照片':'拍照或从相册选择'}}</view></view>
 <view class="row"><navigator class="muted privacy" url="/pages/privacy">选图前查看隐私保护指引 ›</navigator>
 <view wx:if="{{form.img}}" class="green" bindtap="tap" data-a="clear">移除图片</view></view>
 <view wx:if="{{photoError}}" class="hint">{{photoError}} 可重新选图或无图保存。<button wx:if="{{photoDenied}}" open-type="openSetting" size="mini">检查权限</button></view>
@@ -53,5 +58,5 @@
 <view class="row kinds"><block wx:for="{{categories}}" wx:key="*this"><view wx:if="{{index}}" class="pill {{form.c===index?'on':''}}" bindtap="tap" data-a="kind" data-v="{{index}}">{{item}}</view></block></view>
 <input placeholder="口味介绍（选填）" maxlength="30" value="{{form.desc}}" data-k="form.desc" bindinput="input"/>
 <input placeholder="制作时间（分钟，选填）" maxlength="3" type="number" value="{{form.time}}" data-k="form.time" bindinput="input"/>
-<view class="btn" bindtap="tap" data-a="store" data-v="0">{{form.id?'保存修改':'保存并上架'}}</view></block>
+<view class="btn" bindtap="tap" data-a="store" data-v="0">{{pendingAction==='store'?'保存中…':form.id?'保存修改':'保存并上架'}}</view></block>
 </view></block>

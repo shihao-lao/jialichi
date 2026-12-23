@@ -26,7 +26,10 @@ async function run() {
     for (const page of ['menu', 'table', 'kitchen', 'family']) {
       const p = await app.reLaunch('/pages/' + page)
       await p.waitFor(500)
-      if (!(await p.data('ready')) || !(await p.$('.top')))
+      if (
+        !(await p.data('ready')) ||
+        (!(await p.$('.top')) && !(await p.$('.account')))
+      )
         throw Error(page + ' 页面初始化失败')
       console.log(page, 'PASS')
       await screenshot(app, page)

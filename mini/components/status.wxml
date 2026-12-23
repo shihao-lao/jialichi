@@ -1,3 +1,9 @@
-<view wx:if="{{online&&!ready&&!error}}" class="empty">正在准备家庭数据…</view>
-<view wx:if="{{error&&!modal}}" class="hint" bindtap="tap" data-a="retry">{{error}} · 点击重试</view>
-<view wx:if="{{online&&ready&&progress&&!modal}}" class="sync-tip">{{progress}}</view>
+<view wx:if="{{error&&!modal}}" class="hint row" bindtap="tap" data-a="retry" data-v="error">
+  <view class="grow">{{error}}</view><view class="green">{{retrying==='error'?'重试中…':'重试'}}</view>
+</view>
+<view wx:if="{{online&&!ready&&!error}}" class="waiting-list" aria-label="正在加载">
+  <view wx:for="{{[1,2,3]}}" wx:key="*this" class="row order">
+    <view wx:if="{{tab!==3}}" class="small placeholder"></view>
+    <view class="grow"><view class="placeholder"></view><view class="placeholder short"></view></view>
+  </view>
+</view>

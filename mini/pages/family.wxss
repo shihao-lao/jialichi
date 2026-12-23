@@ -1,0 +1,399 @@
+@import './household.wxss';
+/* 我的 · 和首页共用暖黄页头、手绘大厨及点菜单纸色 */
+.profile-mast {
+  position: relative;
+  padding: 0 48rpx 60rpx;
+}
+.account {
+  min-height: 225rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  width: 52%;
+}
+.account-name {
+  max-width: 100%;
+  font-size: 57rpx;
+  font-weight: 900;
+  line-height: 1.3;
+  letter-spacing: 1.13rpx;
+}
+.account-name,
+.household-name,
+.summary {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.profile-art {
+  position: absolute;
+  width: 322.5rpx;
+  height: 202.5rpx;
+  bottom: 60rpx;
+  right: 34.5rpx;
+  display: block;
+}
+.profile-edit {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+  gap: 10.5rpx;
+  margin-top: 15rpx;
+  padding: 9rpx 21rpx;
+  font-size: max(13px, 25.5rpx);
+  background: #fff2c1;
+  border-radius: 37.5rpx;
+}
+.profile-edit image,
+.date-link image {
+  width: 31.5rpx;
+  height: 31.5rpx;
+}
+.account:active .profile-edit,
+.home-line.preference:active,
+.diary-row:active,
+.preferences .preference:active {
+  background: #fff8e3;
+}
+.home-line {
+  min-height: 142.5rpx;
+  gap: 23.25rpx;
+}
+.home-line.preference,
+.profile-body {
+  position: relative;
+  margin-top: -60rpx;
+}
+.home-line.preference {
+  padding: 0 33rpx;
+}
+.home-line .home-icon {
+  flex: none;
+  width: 58.5rpx;
+  height: 58.5rpx;
+}
+.household-name {
+  font-size: max(16px, 34.5rpx);
+  line-height: 1.3;
+  font-weight: 800;
+}
+.home-line .muted {
+  margin-top: 6rpx;
+  font-size: max(12px, 24.75rpx);
+}
+.avatar-list {
+  display: flex;
+  flex: none;
+  padding-left: 15rpx;
+}
+.portrait {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 81rpx;
+  height: 81rpx;
+  font-size: 33.75rpx;
+  font-weight: 700;
+  flex: none;
+  color: #69451c;
+  background: #ffe7a4;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.portrait image {
+  height: 100%;
+  width: 100%;
+}
+.portrait-0 {
+  background: #ffddcc;
+  color: #783a24;
+}
+.portrait-1 {
+  background: #d9edd1;
+  color: #2d563a;
+}
+.avatar-list .portrait {
+  border: 4.5rpx solid white;
+  margin-left: -18rpx;
+  width: 61.5rpx;
+  height: 61.5rpx;
+  font-size: 27rpx;
+}
+.diary,
+.preferences {
+  padding: 0 34.5rpx;
+  margin-top: 24rpx;
+}
+.diary {
+  padding-bottom: 6.75rpx;
+}
+.diary-head {
+  padding-top: 16.5rpx;
+}
+.diary-title {
+  font-size: max(18px, 36rpx);
+  font-weight: 800;
+}
+.date-link {
+  min-height: 44px;
+  gap: 11.25rpx;
+  color: #61442d;
+  font-weight: 500;
+  font-size: max(13px, 26.63rpx);
+  font-variant-numeric: tabular-nums;
+}
+.week,
+.month {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+}
+.week {
+  margin: 0 -9.75rpx;
+  padding: 9rpx 0 24.38rpx;
+}
+.date-cell {
+  box-sizing: border-box;
+  position: relative;
+  min-height: 44px;
+  padding: 10.5rpx 0 3rpx;
+  color: #706960;
+  font-size: max(12px, 23.25rpx);
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.date-cell .number {
+  font-weight: bold;
+  display: block;
+  width: 65.25rpx;
+  height: 65.25rpx;
+  line-height: 65.25rpx;
+  font-size: max(15px, 31.5rpx);
+  color: #30241c;
+  margin: 6.75rpx auto 3.75rpx;
+  border-radius: 50%;
+}
+.date-cell:after {
+  content: '';
+  display: block;
+  margin: auto;
+  width: 9rpx;
+  height: 9rpx;
+  border-radius: 50%;
+}
+.date-cell.has-log:after {
+  background: #398452;
+}
+.date-cell.chosen {
+  color: #30241c;
+  font-weight: 700;
+}
+.chosen .number,
+.chosen b {
+  background: #ffda68;
+}
+.date-cell:active {
+  opacity: 0.72;
+}
+.month {
+  row-gap: 4.5rpx;
+  margin: 22.5rpx 0;
+}
+.month .date-cell {
+  padding: 0;
+}
+.month .future-day {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.month-arrow {
+  font-size: 45rpx;
+  text-align: center;
+  min-width: 44px;
+  line-height: 44px;
+}
+.month-arrow.inactive {
+  visibility: hidden;
+}
+.diary-row {
+  min-height: 136.5rpx;
+  gap: 19.5rpx;
+  border-top: 1px solid #f2eee6;
+}
+.week + .diary-row {
+  border-top: 1px dashed #e3dbcc;
+}
+.meal-track {
+  align-self: stretch;
+  flex: none;
+  width: 40.5rpx;
+  position: relative;
+}
+.meal-track image {
+  position: absolute;
+  top: 26.63rpx;
+  width: 40.5rpx;
+  height: 40.5rpx;
+}
+.diary-row .grow {
+  padding: 22.5rpx 0;
+}
+.meal-label {
+  font-weight: 700;
+  font-size: max(15px, 30.75rpx);
+  justify-content: flex-start;
+  gap: 13.5rpx;
+}
+.sample-mark {
+  font-size: max(11px, 21.38rpx);
+  font-weight: 400;
+  color: #7a5429;
+  background: #fff4d9;
+  padding: 0.75rpx 9.38rpx;
+  border-radius: 7.5rpx;
+}
+.food-text {
+  margin-top: 7.5rpx;
+  font-size: max(13px, 25.88rpx);
+  color: #685f58;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.food-shots {
+  display: flex;
+  gap: 7.5rpx;
+  flex: none;
+}
+.food-shots image {
+  width: 79.5rpx;
+  height: 79.5rpx;
+  border-radius: 18rpx;
+}
+.chevron {
+  width: 13.13rpx;
+  height: 13.13rpx;
+  border: solid #93877a;
+  border-width: 0 3.38rpx 3.38rpx 0;
+  transform: rotate(-45deg);
+  margin-right: 4.5rpx;
+  flex: none;
+}
+.record-add,
+.plus-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.record-add {
+  gap: 9.75rpx;
+  padding: 15rpx 23.25rpx;
+  background: #ffda68;
+  font-size: max(13px, 26.63rpx);
+  border-radius: 37.5rpx;
+  font-weight: 700;
+}
+.plus-mark {
+  width: 24.75rpx;
+  height: 24.75rpx;
+  position: relative;
+}
+.plus-mark:after,
+.plus-mark:before {
+  content: '';
+  position: absolute;
+  height: 2px;
+  width: 100%;
+  border-radius: 2px;
+  background: currentColor;
+}
+.plus-mark:after {
+  transform: rotate(90deg);
+}
+.preferences .preference {
+  min-height: 111rpx;
+  gap: 21rpx;
+  font-size: max(15px, 30rpx);
+  font-weight: 600;
+}
+.preferences .preference + .preference {
+  border-top: 1px solid #f0ede6;
+}
+.preferences .preference image {
+  width: 42.38rpx;
+  height: 42.38rpx;
+  flex: none;
+}
+.preferences .chevron {
+  margin-left: auto;
+}
+.summary {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  font-size: max(12px, 24.75rpx);
+}
+.profile-footer,
+.privacy-link-local {
+  color: #70665e;
+  text-align: center;
+  font-size: max(12px, 23.63rpx);
+  margin-top: 33.75rpx;
+}
+.privacy-link-local {
+  line-height: 44px;
+  margin-top: 11.25rpx;
+  color: #715027;
+}
+.privacy-link-local + .profile-footer {
+  margin-top: 0;
+}
+.member {
+  min-height: 135rpx;
+  padding: 0;
+  gap: 22.5rpx;
+}
+.member .portrait {
+  width: 90rpx;
+  height: 90rpx;
+  font-size: 37.5rpx;
+}
+.sheet .subhead {
+  margin: 30rpx 0 15rpx;
+  font-weight: bold;
+}
+.sheet .options {
+  display: flex;
+  gap: 15rpx;
+  flex-wrap: wrap;
+}
+.options .pill {
+  padding: 0 22.5rpx;
+}
+.sheet .help {
+  margin-top: 15rpx;
+  line-height: 1.6;
+}
+.sheet NaNrpxove-log {
+  color: #a0442b;
+}
+@media (max-width: 360px) {
+  .diary,
+  .preferences,
+  .home-line.preference {
+    padding-left: 27rpx;
+    padding-right: 27rpx;
+  }
+  .food-shots image {
+    width: 71.25rpx;
+    height: 71.25rpx;
+  }
+  .diary-row {
+    gap: 15rpx;
+  }
+  .date-link {
+    font-size: 12px;
+  }
+}

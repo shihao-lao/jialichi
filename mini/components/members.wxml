@@ -1,12 +1,76 @@
-<block wx:if="{{online}}">
-<view class="line row"><view bindtap="tap" data-a="clearCache">清理本机缓存</view><view bindtap="tap" data-a="logout">退出登录</view><button size="mini" open-type="feedback">反馈</button></view>
-<view class="card row"><input placeholder="设置我的昵称" data-k="nickname" maxlength="16" bindinput="input"/><view bindtap="tap" data-a="nickname">保存</view></view>
-<view class="btn" wx:if="{{chef}}" bindtap="tap" data-a="invite">生成 24 小时邀请</view>
-<button wx:if="{{chef&&shareToken}}" open-type="share">发给微信好友</button>
-<view wx:for="{{invites}}" wx:key="id" class="line row">{{item.until}} 到期 · {{index+1}}<view bindtap="tap" data-a="revoke" data-v="{{item.id}}">撤销</view></view>
-<view wx:for="{{pending}}" wx:key="id" class="card row">{{item.name}} 申请加入<view bindtap="tap" data-a="approve" data-v="{{item.id}}">同意</view><view bindtap="tap" data-a="reject" data-v="{{item.id}}">拒绝</view></view>
-<view wx:if="{{admin}}" bindtap="tap" data-a="retry" class="green">刷新入家申请</view>
-<view wx:for="{{members}}" wx:key="uid" class="card">{{item.name}} · {{item.role==='admin'?'管理员':item.role==='chef'?'厨师':'家人'}}
-<view wx:if="{{admin&&uid!==item.uid}}" class="line row"><view bindtap="tap" data-a="{{item.role==='chef'?'member':'chef'}}" data-v="{{item.uid}}">{{item.role==='chef'?'改为家人':'设为厨师'}}</view><view bindtap="tap" data-a="admin" data-v="{{item.uid}}">转让管理权</view><view bindtap="tap" data-a="remove" data-v="{{item.uid}}">移除</view></view>
-<view wx:if="{{!admin&&uid===item.uid}}" bindtap="tap" data-a="remove" data-v="{{uid}}">退出家庭</view></view>
-</block>
+<view class="paper household">
+  <view class="row home-line">
+    <image class="home-icon" src="/assets/house.svg"/>
+    <view class="grow">
+      <view class="household-name">{{home}}</view>
+      <view class="muted">{{admin?'管理员':chef?'家庭大厨':'家人'}} · {{memberCount}} 位成员</view>
+    </view>
+    <view wx:if="{{canInvite&&!invitePanel}}" class="invite-entry" bindtap="tap" data-a="invite" aria-role="button">
+      <view class="plus-mark"></view>邀请家人
+    </view>
+  </view>
+  <block wx:if="{{chef}}">
+    <view wx:if="{{!canInvite}}" class="join-copy limit-note">家庭已满{{memberLimit?'（最多 '+memberLimit+' 人）':''}}，暂时不能邀请新成员。</view>
+    <view wx:elif="{{invitePanel}}" class="invite-preview">
+      <view class="row invite-heading">
+        <image class="share-cover" src="/assets/share.png" mode="aspectFit"/>
+        <view class="grow">
+          <view class="name">邀请家人一起点菜</view>
+          <view class="muted">家人打开卡片申请，管理员同意后即可加入。</view>
+        </view>
+      </view>
+      <view wx:if="{{shareError&&!shareId}}" class="invite-error">{{shareError}}</view>
+      <view wx:if="{{pendingAction==='invite'}}" class="btn invite-action"><view class="spin"></view>准备邀请卡…</view>
+      <button wx:elif="{{shareId}}" id="share-family" open-type="share" class="btn invite-action" disabled="{{pendingAction==='revoke'&&pendingTarget===shareId}}">发给微信好友</button>
+      <view wx:else class="btn invite-action" bindtap="tap" data-a="invite">重新准备邀请卡</view>
+      <view wx:if="{{shareUntil}}" class="muted invite-caption">有效至 {{shareUntil}}（北京时间）</view>
+      <view class="dismiss" bindtap="tap" data-a="hideInvite">收起</view>
+    </view>
+    <view wx:if="{{inviteCount}}" class="row invites-toggle" bindtap="tap" data-a="manageInvites" aria-expanded="{{manageInvites}}">
+      <view class="grow">有效邀请 · {{inviteCount}} 张</view>
+      {{manageInvites?'收起':'管理'}}<view class="chevron {{manageInvites?'expanded':''}}"></view>
+    </view>
+    <block wx:if="{{manageInvites}}">
+      <view wx:for="{{invites}}" wx:key="id" class="row invite-item">
+        <view class="grow">{{item.id===shareId?'本次邀请 · ':''}}{{item.until}} 到期</view>
+        <view class="invite-revoke" bindtap="tap" data-a="revoke" data-v="{{item.id}}">{{pendingAction==='revoke'&&pendingTarget===item.id?'撤销中':'撤销'}}</view>
+      </view>
+    </block>
+  </block>
+</view>
+<view wx:if="{{admin&&requestCount}}" class="paper roster">
+  <view class="row roster-head">
+    <view class="diary-title">加入申请 · {{requestCount}}</view>
+    <view class="roster-ctl" bindtap="tap" data-a="retry" data-v="requests">{{retrying==='requests'?'刷新中…':'刷新'}}</view>
+  </view>
+  <view wx:for="{{pending}}" wx:key="id" class="row roster-person">
+    <view class="grow name">{{item.name}}</view>
+    <view class="roster-ctl" bindtap="tap" data-a="reject" data-v="{{item.id}}">{{pendingAction==='reject'&&pendingTarget===item.id?'处理中':'拒绝'}}</view>
+    <view wx:if="{{!canInvite}}" class="roster-ctl muted">已满员</view>
+    <view wx:else class="roster-ctl approve" bindtap="tap" data-a="approve" data-v="{{item.id}}">{{pendingAction==='approve'&&pendingTarget===item.id?'处理中':'同意'}}</view>
+  </view>
+</view>
+<view class="paper roster">
+  <view class="row roster-head">
+    <view class="diary-title">家庭成员</view>
+    <view wx:if="{{admin&&!requestCount}}" class="roster-ctl" bindtap="tap" data-a="retry" data-v="requests">{{retrying==='requests'?'刷新中…':'刷新申请'}}</view>
+  </view>
+  <view wx:for="{{members}}" wx:key="uid" class="roster-line">
+    <view class="row roster-person">
+      <view class="portrait portrait-{{index%3}}">{{item.name[0]}}</view>
+      <view class="grow">
+        <view class="name">{{item.name}}<text wx:if="{{uid===item.uid}}" class="muted">（我）</text></view>
+        <view class="muted">{{item.role==='admin'?'管理员':item.role==='chef'?'大厨':'家人'}}</view>
+      </view>
+      <view wx:if="{{admin&&uid!==item.uid}}" class="row roster-ctl" bindtap="tap" data-a="manageMember" data-v="{{item.uid}}" aria-expanded="{{managingUid===item.uid}}" aria-label="管理{{item.name}}">
+        {{managingUid===item.uid?'收起':'管理'}}<view class="chevron {{managingUid===item.uid?'expanded':''}}"></view>
+      </view>
+    </view>
+    <view wx:if="{{admin&&managingUid===item.uid&&uid!==item.uid}}" class="row role-actions">
+      <view bindtap="tap" data-a="{{item.role==='chef'?'member':'chef'}}" data-v="{{item.uid}}">{{(pendingAction==='member'||pendingAction==='chef')&&pendingTarget===item.uid?'处理中':item.role==='chef'?'改为家人':'设为大厨'}}</view>
+      <view bindtap="tap" data-a="admin" data-v="{{item.uid}}">{{pendingAction==='admin'&&pendingTarget===item.uid?'处理中':'转让管理权'}}</view>
+      <view class="danger" bindtap="tap" data-a="remove" data-v="{{item.uid}}">{{pendingAction==='remove'&&pendingTarget===item.uid?'处理中':'移除'}}</view>
+    </view>
+  </view>
+  <view wx:if="{{!admin}}" class="leave-family" bindtap="tap" data-a="remove" data-v="{{uid}}">{{pendingAction==='remove'&&pendingTarget===uid?'退出中…':'退出家庭'}}</view>
+</view>

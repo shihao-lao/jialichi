@@ -1,0 +1,94 @@
+/* 联网版家庭管理，公开操作与单个成员的权限分开。 */
+.profile-body .household,.profile-body .roster {padding:0 32rpx}
+.profile-body .household-name {white-space:normal}
+.profile-body .hint {margin:0 0 20rpx}
+.profile-body .join-card {
+  padding:40rpx 36rpx 22rpx;
+  margin:0;
+  text-align:center;
+}
+.join-card .hint {margin:14rpx 0;text-align:left}
+.letter-art {width:92rpx;height:92rpx;flex:none}
+.join-card .letter-art {margin-bottom:14rpx}
+.join-copy {font-size:28rpx;color:#635850;line-height:1.6;margin:14rpx 0 0}
+.join-help,.leave-family,.exit-row,.invite-revoke,.roster-ctl,.invites-toggle,.role-actions > view {
+  min-height:44px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:28rpx;
+}
+.join-help {margin-top:10rpx;color:#785122}
+.limit-note {margin:0;padding:0 0 24rpx}
+.invite-entry,.roster-ctl.approve {
+  display:flex;
+  flex:none;
+  min-height:44px;
+  align-items:center;
+  gap:10rpx;
+  background:#ffd049;
+  color:#30241c;
+  border-radius:24rpx;
+  padding:0 24rpx;
+  font-size:28rpx;
+  font-weight:700;
+}
+.invite-preview,.invites-toggle,.roster-line,.roster-person + .roster-person,.leave-family {
+  border-top:1px solid #f0ede6;
+}
+.invite-preview {padding-top:26rpx;border-top:2rpx dashed #e3dbcc}
+.invite-heading {gap:24rpx}
+.share-cover {width:180rpx;height:144rpx;border-radius:18rpx;flex:none}
+.invite-preview .muted {line-height:1.55}
+.invite-action,.invite-preview button.invite-action {
+  background:#307249;
+  color:white;
+  font-weight:700;
+  border-radius:24rpx;
+  min-height:44px;
+  line-height:1.5;
+  box-sizing:border-box;
+  width:100%;
+  padding:21rpx 10rpx;
+  margin:22rpx 0 0;
+}
+.invite-preview button.invite-action {font-size:30rpx}
+.invite-preview button.invite-action:after,.profile-body button.feedback:after {border:0}
+.invite-preview button[disabled] {opacity:.58}
+.invite-action .spin {border-color:#ffffff55;border-top-color:white;margin-right:15rpx}
+.invite-caption {padding-top:16rpx;text-align:center}
+.invite-preview .dismiss {min-height:44px;line-height:44px;padding:0;font-size:26rpx}
+.invites-toggle,.roster-ctl {color:#735029;min-width:44px;font-size:26rpx}
+.invites-toggle {min-height:92rpx}
+.invite-item {padding:8rpx 0;font-size:26rpx}
+.invite-revoke {min-width:44px}
+.invite-revoke,.invite-error,.danger,.leave-family {color:#a1402d}
+.invite-error {margin-top:16rpx}
+.roster,.exit-row {margin-top:24rpx}
+.roster-head {min-height:106rpx}
+.roster-person {min-height:124rpx;gap:20rpx;padding:10rpx 0}
+.roster-person .muted {margin-top:4rpx}
+.roster-ctl .chevron,.invites-toggle .chevron {transform:rotate(45deg);margin-top:-6rpx}
+.roster-ctl .expanded,.invites-toggle .expanded {transform:rotate(-135deg);margin-top:7rpx}
+.role-actions {background:#f8f6ef;border-radius:20rpx;margin-bottom:20rpx;gap:0}
+.role-actions > view {flex:1;font-size:26rpx}
+.role-actions > view:nth-child(2) {flex:1.25}
+.leave-family {min-height:96rpx}
+.profile-body button.feedback {
+  background:white;
+  line-height:1.45;
+  width:100%;
+  margin:0;
+  padding:0;
+  border-radius:0;
+  text-align:left;
+  color:#30241c;
+}
+.exit-row {min-height:104rpx;font-weight:600;font-size:30rpx}
+.invite-entry:active,.role-actions > view:active,.exit-row:active,.roster-ctl:active {opacity:.65}
+@media (max-width:360px) {
+  .profile-body .household,.profile-body .roster {padding:0 26rpx}
+  .roster-person .name,.exit-row {font-size:15px}
+  .role-actions > view,.roster-ctl,.invites-toggle {font-size:12px}
+  .invite-entry,.join-copy,.join-help,.leave-family {font-size:13px}
+}

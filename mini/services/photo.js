@@ -6,7 +6,7 @@ module.exports = function photo(page) {
     !page.closed && page.data.modal === 'dish' && page.data.form === form
   const finish = (photoError = '', photoDenied = false) => {
     page.choosing = false
-    if (valid()) page.setData({ photoError, photoDenied })
+    if (valid()) page.setData({ photoError, photoDenied, photoBusy: false })
   }
   const choose = () => {
     if (!valid()) return finish()
@@ -24,6 +24,7 @@ module.exports = function photo(page) {
       success: (r) => {
         const src = r.tempFiles?.[0]?.tempFilePath
         if (!src || !valid()) return finish('未取得图片。')
+        page.setData({ photoBusy: true, photoError: '' })
         const fail = () => finish('图片处理失败，请换一张。')
         if (!page.data.online)
           return wx.saveFile({

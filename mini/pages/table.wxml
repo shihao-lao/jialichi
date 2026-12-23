@@ -1,6 +1,7 @@
+<page-meta page-style="{{modal?'overflow:hidden':''}}"/>
+<view class="app"><include src="../components/header.wxml"/>
 <include src="../components/status.wxml"/>
-<view wx:if="{{ready}}" class="app"><include src="../components/header.wxml"/>
-<block wx:if="{{tab===1}}">
+<block wx:if="{{tab===1&&ready}}">
 <view class="paper">
   <view class="row receipt">
     <view class="name">{{dateLabel}}{{slots[slot]}}<text class="count"> · {{list.length}} 道{{chef?'':'已点'}}</text></view>
@@ -37,9 +38,9 @@
     <view wx:if="{{!status||(chef&&status===1&&!future)}}" class="row shortcuts">
       <view wx:if="{{status}}" class="muted">已确认 {{final.length}} 道菜</view>
       <view class="muted" wx:if="{{chef&&!status&&!mine}}">{{orderCount}} 人点单</view>
-      <view wx:if="{{mine&&!status}}" class="muted" bindtap="tap" data-a="{{online?'cancel':'open'}}" data-v="cancel">撤单</view>
+      <view wx:if="{{mine&&!status}}" class="muted" bindtap="tap" data-a="{{online?'cancel':'open'}}" data-v="cancel">{{pendingAction==='cancel'?'撤单中':'撤单'}}</view>
       <view wx:if="{{!status}}" class="green" bindtap="tap" data-a="tab" data-v="0">{{mine?'修改我的点单':'继续点菜'}} ›</view>
-      <view wx:if="{{chef&&orderCount&&status!==2&&!(future&&status===1)}}" class="btn confirm" bindtap="tap" data-a="{{status?'done':online?'confirm':'open'}}" data-v="{{status?0:'confirm'}}">{{status?'开饭啦！':'确认菜单'}}</view>
+      <view wx:if="{{chef&&orderCount&&status!==2&&!(future&&status===1)}}" class="btn confirm" bindtap="tap" data-a="{{status?'done':online?'confirm':'open'}}" data-v="{{status?0:'confirm'}}">{{pendingAction==='confirm'?'确认中…':pendingAction==='done'?'开饭中…':status?'开饭啦！':'确认菜单'}}</view>
     </view>
   </block>
 </view>

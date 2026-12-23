@@ -122,6 +122,8 @@ function message(e) {
   if (Object.hasOwnProperty.call(loginMessages, e.errorCode))
     return loginMessages[e.errorCode]
   if (e.timeout) return '请求超时，请重试'
+  if (e.errorCode === 'FAMILY_FULL') return '家庭人数已满，请联系家庭管理员'
+  if (e.errorCode === 'INVITE_CREATED') return '未能取回上次的卡片，请重新邀请'
   if (e.message === '尚未配置微信登录') return '微信登录暂未配置，请联系管理员'
   if (e.offline) return '网络异常，请检查连接'
   if (e.status === 401) return '请重新登录'

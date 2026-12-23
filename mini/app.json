@@ -3,6 +3,7 @@
   "window": {
     "enablePullDownRefresh": true,
     "navigationBarTitleText": "家里吃",
+    "navigationBarTextStyle": "black",
     "navigationBarBackgroundColor": "#ffda68",
     "backgroundColor": "#ffda68"
   }

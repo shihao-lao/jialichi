@@ -66,7 +66,7 @@ module.exports = () => ({
     if (
       !m.status &&
       mine &&
-      ((!s.ready && !s.cart.length) || patch.restoreOrder)
+      ((!s.ready && !this.keepDraft && !s.cart.length) || patch.restoreOrder)
     ) {
       patch.cart = s.cart = mine.items
         .map((x) => x.id)

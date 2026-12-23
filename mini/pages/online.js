@@ -3,6 +3,34 @@ const { members } = require('../services/members')
 const { fetchDishes, action } = require('../services/dishes')
 const meals = require('../services/meals')
 const { refreshWishes, wishAction } = require('../services/wishes')
+const { calendar } = require('../domain/meal')
+// Only user-triggered network operations own a visible loading indicator.
+const feedback = new Set([
+  'slot',
+  'date',
+  'submit',
+  'cancel',
+  'confirm',
+  'done',
+  'reopen',
+  'next',
+  'sendWish',
+  'decline',
+  'store',
+  'live',
+  'create',
+  'nickname',
+  'invite',
+  'apply',
+  'revoke',
+  'approve',
+  'reject',
+  'admin',
+  'chef',
+  'member',
+  'remove',
+  'logout'
+])
 const pages = ['menu', 'table', 'kitchen', 'family']
 const go = (n) => wx.redirectTo({ url: '/pages/' + pages[n] })
 const cartSnapshot = (data) =>
@@ -11,6 +39,11 @@ module.exports = (tab) => ({
   data: {
     online: true,
     ready: false,
+    identified: false,
+    managingUid: '',
+    pendingAction: '',
+    pendingTarget: '',
+    retrying: '',
     tab,
     slot: 2,
     cat: 0,
@@ -19,7 +52,7 @@ module.exports = (tab) => ({
       { id: 1, label: '首页' },
       { id: 0, label: '点菜' },
       { id: 2, label: '厨房' },
-      { id: 3, label: '家庭' }
+      { id: 3, label: '我的' }
     ],
     modal: '',
     newHome: '',
@@ -41,6 +74,8 @@ module.exports = (tab) => ({
       return wx.reLaunch({ url: '/pages/login' + invite })
     }
     this.query = query
+    if (tab < 2)
+      this.setData({ ...calendar(getApp().mealDate), slot: getApp().slot ?? 2 })
     this.network = ({ isConnected }) => {
       if (this.closed || this.hidden) return
       if (!isConnected) this.setData({ error: '网络异常，请检查连接' })
@@ -49,16 +84,28 @@ module.exports = (tab) => ({
     wx.onNetworkStatusChange?.(this.network)
     return this.run(() => this.load())
   },
-  onShareAppMessage({ from } = {}) {
-    return from === 'button' &&
+  onShareAppMessage({ from, target } = {}) {
+    const s = this.data
+    // Never use a screenshot of the family roster or pending applications.
+    const imageUrl = '/assets/share.png'
+    if (
       tab === 3 &&
-      this.data.chef &&
-      this.data.shareToken
-      ? {
-          title: '来「' + this.data.home + '」一起点菜',
-          path: '/pages/family?invite=' + this.data.shareToken
-        }
-      : { title: '家里吃', path: '/pages/menu' }
+      from === 'button' &&
+      target?.id === 'share-family' &&
+      s.canInvite &&
+      s.chef &&
+      s.invitePanel &&
+      s.shareId &&
+      this.card?.id === s.shareId &&
+      !this.closed &&
+      !(s.pendingAction === 'revoke' && s.pendingTarget === s.shareId)
+    )
+      return {
+        imageUrl,
+        title: '邀请你加入「' + s.home + '」，一起点菜吧',
+        path: '/pages/family?invite=' + encodeURIComponent(this.card.token)
+      }
+    return { title: '家里吃', path: '/pages/menu', imageUrl }
   },
   onPullDownRefresh() {
     this.refresh(true).finally(() => wx.stopPullDownRefresh())
@@ -78,6 +125,7 @@ module.exports = (tab) => ({
   onUnload() {
     this.onHide()
     this.closed = true
+    this.card = null
     if (this.network) wx.offNetworkStatusChange?.(this.network)
   },
   async refresh(force = false) {
@@ -120,9 +168,17 @@ module.exports = (tab) => ({
   },
   restrictRole(role) {
     if (this.data.admin && role !== 'admin')
-      this.setData({ admin: false, pending: [] })
+      this.setData({
+        admin: false,
+        pending: [],
+        requestCount: 0,
+        managingUid: ''
+      })
     if (!this.data.chef || role !== 'member') return false
     this.dishAttempt = null
+    this.card = null
+    this.inviteRequest = null
+    this.thumbnails = null
     this.photoList = null
     this.tableImages = null
     // Clear privileged data before the next network request, which can fail.
@@ -130,7 +186,12 @@ module.exports = (tab) => ({
       ready: false,
       chef: false,
       modal: '',
-      shareToken: '',
+      canInvite: false,
+      invitePanel: false,
+      shareError: '',
+      shareUntil: '',
+      manageInvites: false,
+      inviteCount: 0,
       shareId: '',
       guide: false,
       invites: [],
@@ -155,6 +216,9 @@ module.exports = (tab) => ({
   },
   clearFamily() {
     this.dishAttempt = null
+    this.thumbnails = null
+    this.card = null
+    this.inviteRequest = null
     this.photoList = null
     this.tableImages = null
     const app = getApp()
@@ -171,6 +235,11 @@ module.exports = (tab) => ({
     this.deferred = false
     this.setData({
       ready: false,
+      identified: false,
+      managingUid: '',
+      memberCount: 0,
+      requestCount: 0,
+      inviteCount: 0,
       uid: '',
       display: '',
       nickname: '',
@@ -196,7 +265,11 @@ module.exports = (tab) => ({
       pickedCount: 0,
       dishCount: 0,
       menuCount: 0,
-      shareToken: '',
+      canInvite: false,
+      invitePanel: false,
+      shareError: '',
+      shareUntil: '',
+      manageInvites: false,
       modal: '',
       hasFamily: false,
       admin: false,
@@ -220,11 +293,12 @@ module.exports = (tab) => ({
       home: ''
     })
   },
-  async run(fn, action = 'load') {
+  async run(fn, action = 'load', target = '') {
     if (this.closed) return
     if (this.busy) {
       if (
         this.operation === action &&
+        this.operationTarget === target &&
         !['pick', 'choose', 'cat', 'slot', 'date', 'open', 'tab'].includes(
           action
         )
@@ -253,31 +327,17 @@ module.exports = (tab) => ({
         ['confirm', 'done', 'reopen', 'next'].includes(action)
       )
         return wx.showToast({ title: '菜单已更新，请再核对', icon: 'none' })
-      return this.run(fn, action)
+      return this.run(fn, action, target)
     }
     this.operation = action
-    const local = [
-      'pick',
-      'choose',
-      'open',
-      'cat',
-      'kind',
-      'clear',
-      'tab',
-      'suggest',
-      'edit',
-      'dismissGuide',
-      'joinHelp',
-      'permission'
-    ]
-    const progress = local.includes(action)
-      ? ''
-      : action === 'sync'
-        ? '正在同步…'
-        : action === 'submit'
-          ? '正在提交…'
-          : '正在处理…'
-    this.setData({ progress, submitting: action === 'submit' })
+    this.operationTarget = target
+    const visible = feedback.has(action)
+    if (visible)
+      this.setData({
+        pendingAction: action,
+        pendingTarget: target,
+        submitting: action === 'submit'
+      })
     this.busy = Promise.resolve()
       .then(fn)
       .catch(async (e) => {
@@ -310,13 +370,24 @@ module.exports = (tab) => ({
           this.deferred = action !== 'sync'
         }
         const error = message(e)
+        if (action === 'invite') {
+          this.setData({ shareError: error })
+          if (e.errorCode === 'FAMILY_FULL' || e.errorCode === 'INVITE_CREATED')
+            this.deferred = true
+          return
+        }
         this.setData({ error })
         if (action !== 'sync') wx.showToast({ title: error, icon: 'none' })
       })
       .finally(() => {
         this.busy = null
         if (this.closed) return
-        this.setData({ progress: '', submitting: false })
+        if (visible)
+          this.setData({
+            pendingAction: '',
+            pendingTarget: '',
+            submitting: false
+          })
         if (this.deferred && !this.data.modal) {
           this.deferred = false
           this.refresh(true)
@@ -343,25 +414,42 @@ module.exports = (tab) => ({
     if ((!h || (!chef && tab === 2)) && tab !== 3) return go(3)
     this.fid = h && h.id
     this.base = '/families/' + this.fid
-    const group =
-      (tab === 3 || (tab === 0 && getApp().guide === h?.id && chef)) && h
-        ? await api(this.base + '/members')
-        : { members: [], pending: [], invites: [] }
-    if (this.closed) return
     this.setData({
-      ...group,
-      shareToken:
-        chef && group.invites.some((i) => i.id === this.data.shareId)
-          ? this.data.shareToken
-          : '',
-      guide: chef && getApp().guide === h?.id,
-      invited: group.members.length > 1 || group.invites.length > 0,
+      identified: true,
       uid,
       display: name,
       hasFamily: !!h,
       home: h ? h.name : '尚未加入家庭',
       chef,
-      admin: !!h && h.role === 'admin',
+      admin: !!h && h.role === 'admin'
+    })
+    const group =
+      (tab === 3 || (tab === 0 && getApp().guide === h?.id && chef)) && h
+        ? await api(this.base + '/members')
+        : { members: [], pending: [], invites: [] }
+    if (this.closed) return
+    const canInvite = chef && group.canInvite !== false
+    const currentCard =
+      chef && this.card && group.invites.find((i) => i.id === this.card.id)
+    if (!currentCard) this.card = null
+    this.setData({
+      ...group,
+      memberCount: group.members.length,
+      requestCount: group.pending.length,
+      inviteCount: group.invites.length,
+      managingUid:
+        this.data.admin &&
+        group.members.some((m) => m.uid === this.data.managingUid)
+          ? this.data.managingUid
+          : '',
+      canInvite,
+      shareId: currentCard?.id || '',
+      shareUntil: currentCard?.until || '',
+      ...(!canInvite || (this.data.shareId && !currentCard)
+        ? { invitePanel: false }
+        : {}),
+      guide: chef && getApp().guide === h?.id,
+      invited: group.members.length > 1 || group.invites.length > 0,
       error: '',
       modal: ''
     })
@@ -405,90 +493,127 @@ module.exports = (tab) => ({
   tap(e) {
     const { a, v } = e.currentTarget.dataset
     if (this.data.submitting) return
-    if (a === 'retry') return this.refresh(true)
-    return this.run(async () => {
-      const s = this.data
-      if (a === 'dismissGuide') {
-        getApp().guide = undefined
-        return this.setData({ guide: false })
-      }
-      if (a === 'joinHelp') return this.setData({ joinHelp: !s.joinHelp })
-      if (a === 'backHome') {
-        this.query.invite = ''
-        this.ignoreApplication = true
-        return this.setData({ invite: null, inviteError: '' })
-      }
-      if (a === 'firstDish')
-        return wx.redirectTo({ url: '/pages/kitchen?add=1' })
-      if (
-        [
-          'slot',
-          'date',
-          'next',
-          'reopen',
-          'pick',
-          'choose',
-          'confirm',
-          'submit',
-          'cancel',
-          'done'
-        ].includes(a)
-      )
-        return meals.handle(this, a, v)
-      if (['suggest', 'sendWish', 'adopt', 'decline'].includes(a))
-        return wishAction(this, a, v)
-      if (a === 'clearCache') {
-        const ok = await new Promise((resolve) =>
-          wx.showModal({
-            title: '清理本机缓存？',
-            content: '将清除本机未提交的草稿，保留登录和已提交记录。',
-            success: (r) => resolve(r.confirm),
-            fail: () => resolve(false)
-          })
-        )
-        if (ok) {
-          this.clearFamily()
-          return wx.reLaunch({ url: '/pages/family' })
-        }
+    if (a === 'retry') {
+      if (this.data.retrying) return
+      this.setData({ retrying: v || 'error' })
+      return this.refresh(true).finally(() => {
+        if (!this.closed) this.setData({ retrying: '' })
+      })
+    }
+    if (a === 'tab' && ['load', 'sync', 'permission'].includes(this.operation))
+      return Number(v) === tab ? undefined : go(Number(v))
+    // Account tools do not depend on an available household or roster.
+    if (
+      !this.data.ready &&
+      !(tab === 3 && ['logout', 'clearCache'].includes(a))
+    )
+      return
+    if (a === 'manageMember') {
+      const { admin, uid, members, managingUid } = this.data
+      if (tab !== 3 || !admin || uid === v || !members.some((m) => m.uid === v))
         return
-      }
-      if (a === 'logout') {
-        const confirmed = await new Promise((resolve) =>
-          wx.showModal({
-            title: '确认退出登录？',
-            content:
-              '此账号在所有设备上都需要重新登录。已提交的点单和家庭记录会保留。',
-            confirmText: '退出登录',
-            cancelText: '取消',
-            success: (r) => resolve(r.confirm),
-            fail: () => resolve(false)
-          })
+      return this.setData({ managingUid: managingUid === v ? '' : v })
+    }
+    if (a === 'manageInvites')
+      return this.setData({ manageInvites: !this.data.manageInvites })
+    if (a === 'hideInvite') return this.setData({ invitePanel: false })
+    if (this.data.photoBusy && ['photo', 'store', 'clear'].includes(a)) return
+    return this.run(
+      async () => {
+        const s = this.data
+        if (a === 'dismissGuide') {
+          getApp().guide = undefined
+          return this.setData({ guide: false })
+        }
+        if (a === 'joinHelp') return this.setData({ joinHelp: !s.joinHelp })
+        if (a === 'backHome') {
+          this.query.invite = ''
+          this.ignoreApplication = true
+          return this.setData({ invite: null, inviteError: '' })
+        }
+        if (a === 'firstDish')
+          return wx.redirectTo({ url: '/pages/kitchen?add=1' })
+        if (
+          [
+            'slot',
+            'date',
+            'next',
+            'reopen',
+            'pick',
+            'choose',
+            'confirm',
+            'submit',
+            'cancel',
+            'done'
+          ].includes(a)
         )
-        if (!confirmed) return
-        await logout()
-        this.onUnload()
-        this.query = {}
-        this.clearFamily()
-        return wx.reLaunch({ url: '/pages/login' })
-      }
-      if (a === 'tab') return Number(v) === tab ? undefined : go(Number(v))
-      if (a === 'open') {
-        if (s.modal === 'dish') this.dishAttempt = null
-        if (!v) this.deferred = true
-        if (v === 'cart' && (s.status || !s.pickedCount)) return
-        return this.setData({ modal: v, newHome: '' })
-      }
-      if (a === 'create' && !this.fid) {
-        const home = await api('/families', 'POST', { name: s.newHome })
-        getApp().guide = home.id
-        getApp().drafts = {}
-        return go(0)
-      }
-      if (
-        ['edit', 'kind', 'photo', 'clear', 'store', 'live', 'cat'].includes(a)
-      )
-        return action(this, a, v)
-      return members(this, a, v)
-    }, a)
+          return meals.handle(this, a, v)
+        if (['suggest', 'sendWish', 'adopt', 'decline'].includes(a))
+          return wishAction(this, a, v)
+        if (a === 'profile' && tab === 3)
+          return this.setData({
+            modal: 'nickname',
+            nickname: s.display,
+            error: ''
+          })
+        if (a === 'clearCache') {
+          const ok = await new Promise((resolve) =>
+            wx.showModal({
+              title: '清理本机缓存？',
+              content: '将清除本机未提交的草稿，保留登录和已提交记录。',
+              success: (r) => resolve(r.confirm),
+              fail: () => resolve(false)
+            })
+          )
+          if (ok) {
+            this.clearFamily()
+            return wx.reLaunch({ url: '/pages/family' })
+          }
+          return
+        }
+        if (a === 'logout') {
+          const confirmed = await new Promise((resolve) =>
+            wx.showModal({
+              title: '确认退出登录？',
+              content:
+                '此账号在所有设备上都需要重新登录。已提交的点单和家庭记录会保留。',
+              confirmText: '退出登录',
+              cancelText: '取消',
+              success: (r) => resolve(r.confirm),
+              fail: () => resolve(false)
+            })
+          )
+          if (!confirmed) return
+          await logout()
+          this.onUnload()
+          this.query = {}
+          this.clearFamily()
+          return wx.reLaunch({ url: '/pages/login' })
+        }
+        if (a === 'tab') return Number(v) === tab ? undefined : go(Number(v))
+        if (a === 'open') {
+          if (s.modal === 'dish') {
+            this.dishAttempt = null
+            this.setData({ photoBusy: false })
+          }
+          if (!v) this.deferred = true
+          if (v === 'cart' && (s.status || !s.pickedCount)) return
+          return this.setData({ modal: v, newHome: '' })
+        }
+        if (a === 'create' && !this.fid) {
+          const home = await api('/families', 'POST', { name: s.newHome })
+          getApp().guide = home.id
+          getApp().drafts = {}
+          return go(0)
+        }
+        if (
+          ['edit', 'kind', 'photo', 'clear', 'store', 'live', 'cat'].includes(a)
+        )
+          return action(this, a, v)
+        return members(this, a, v)
+      },
+      a,
+      v
+    )
   }
 })

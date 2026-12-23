@@ -13,11 +13,17 @@ const tpl = (
   read('components/header.wxml') +
   pages.join('') +
   '</block>' +
+  '<block wx:if="{{tab===3}}">' +
+  profile('account.html') +
+  '</block>' +
   profile('page.html') +
-  read('components/footer.wxml').replace(
-    `<block wx:if="{{modal==='history'}}">`,
-    profile('sheets.html') + '$&'
-  ) +
+  read('components/footer.wxml')
+    .replace("{{item.id===3?'person':'nav'+item.id}}", 'nav{{item.id}}')
+    .replace(/<block wx:if="{{!online&&tab===3}}"><include [^>]+><\/block>/, '')
+    .replace(
+      `<block wx:if="{{modal==='history'}}">`,
+      profile('sheets.html') + '$&'
+    ) +
   '</view>'
 )
   .replace(/<image/g, '<img')
@@ -76,7 +82,7 @@ function bundleCode() {
     .map(
       (id) =>
         '\n;(function(module){' +
-        (id === 'profile' ? profile('index.js') : read(id + '.js')) +
+        (id === 'profile' ? read('services/profile.js') : read(id + '.js')) +
         '\n bundle["../' +
         id +
         '"]=module.exports})({})'

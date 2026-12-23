@@ -1,6 +1,7 @@
+<page-meta page-style="{{modal?'overflow:hidden':''}}"/>
+<view class="app menu-page"><include src="../components/header.wxml"/>
 <include src="../components/status.wxml"/>
-<view wx:if="{{ready}}" class="app menu-page"><include src="../components/header.wxml"/>
-<block wx:if="{{tab===0}}">
+<block wx:if="{{tab===0&&ready}}">
 <view wx:if="{{guide&&chef}}" class="hint">
 <view class="row"><view class="name">一起准备第一餐</view><view class="green" bindtap="tap" data-a="dismissGuide">关闭</view></view>
 <view class="line" bindtap="tap" data-a="tab" data-v="2">{{dishCount?'✓ 已添加菜品':'添加第一道菜 ›'}}</view>

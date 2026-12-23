@@ -1,27 +1,28 @@
 <view class="mast mast-{{tab}}">
-  <view class="row top" bindtap="tap" data-a="tab" data-v="3">
+  <view wx:if="{{!online||identified}}" class="row top" bindtap="tap" data-a="tab" data-v="3">
     <view class="house"><image class="inline-icon" src="/assets/house.svg"/>{{home}}</view>
     <view class="user"><image class="inline-icon" src="/assets/profile.svg"/>{{online?display:people[who]}} ›</view>
   </view>
+  <view wx:if="{{online&&!identified}}" class="row top"><view class="placeholder"></view></view>
   <view wx:if="{{tab!==0}}" class="banner">
     <image class="chef-art" mode="aspectFit" src="/assets/chef.svg"/>
     <view class="title">{{tab===1?(future?'明日预约':'今日已点'):tab===2?'我的厨房':'我的家庭'}}</view>
     <view wx:if="{{tab===1}}" class="caption">{{shortDate}}</view>
-    <view wx:if="{{tab===2&&chef}}" class="btn upload" data-a="edit" data-v="0" bindtap="tap"><image class="inline-icon" src="/assets/camera.svg"/>上传菜品</view>
+    <view wx:if="{{tab===2&&chef&&ready}}" class="btn upload" data-a="edit" data-v="0" bindtap="tap"><image class="inline-icon" src="/assets/camera.svg"/>上传菜品</view>
     <view wx:if="{{tab===3}}" class="caption">{{online?(hasFamily?members.length+' 位家庭成员':'和家人一起点菜'):'本机体验'}}</view>
   </view>
   <view wx:if="{{tab===0}}" class="row menu-title">
     <view class="title">点菜</view>
-    <view wx:if="{{!chef}}" class="wish-link" bindtap="tap" data-a="suggest" data-v="0"><image class="inline-icon" src="/assets/wish.svg"/>提个意向</view>
-    <view wx:if="{{chef}}" class="wish-link" bindtap="tap" data-a="tab" data-v="2">管理菜品 ›</view>
+    <view wx:if="{{!chef&&ready}}" class="wish-link" bindtap="tap" data-a="suggest" data-v="0"><image class="inline-icon" src="/assets/wish.svg"/>提个意向</view>
+    <view wx:if="{{chef&&ready}}" class="wish-link" bindtap="tap" data-a="tab" data-v="2">管理菜品 ›</view>
   </view>
 </view>
 <view wx:if="{{tab===0||tab===1}}" class="row meal-picker">
   <view class="row slots">
     <view wx:for="{{slots}}" wx:key="*this" bindtap="tap" data-a="slot" data-v="{{index}}" class="slot {{slot===index?'current':''}}">
-      <image class="slot-icon" src="/assets/meal{{index}}.svg"/>{{item}}
+      <view wx:if="{{pendingAction==='slot'&&pendingTarget==index}}" class="spin slot-icon"></view><image wx:if="{{pendingAction!=='slot'||pendingTarget!=index}}" class="slot-icon" src="/assets/meal{{index}}.svg"/>{{item}}
     </view>
   </view>
-  <view class="day-option {{future?'':'day-active'}}" bindtap="tap" data-a="date" data-v="{{today}}">今天</view>
-  <view class="day-option {{future?'day-active':''}}" bindtap="tap" data-a="date" data-v="{{tomorrow}}">明天</view>
+  <view class="day-option {{future?'':'day-active'}}" bindtap="tap" data-a="date" data-v="{{today}}"><view wx:if="{{pendingAction==='date'&&pendingTarget===today}}" class="spin"></view>{{pendingAction==='date'&&pendingTarget===today?'':'今天'}}</view>
+  <view class="day-option {{future?'day-active':''}}" bindtap="tap" data-a="date" data-v="{{tomorrow}}"><view wx:if="{{pendingAction==='date'&&pendingTarget===tomorrow}}" class="spin"></view>{{pendingAction==='date'&&pendingTarget===tomorrow?'':'明天'}}</view>
 </view>

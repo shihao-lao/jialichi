@@ -1,0 +1,18 @@
+<view class="mast profile-mast">
+  <view
+    class="account"
+    bindtap="tap"
+    data-a="profile"
+    aria-role="button"
+    aria-label="{{display}}，编辑资料"
+  >
+    <block wx:if="{{!online||identified}}">
+      <view class="account-name">{{display}}</view>
+      <view class="profile-edit">
+        <image mode="aspectFill" src="/assets/pencil.svg" />编辑资料
+      </view>
+    </block>
+    <view wx:if="{{online&&!identified}}" class="placeholder"></view>
+  </view>
+  <image mode="aspectFit" class="profile-art" src="/assets/chef.svg" />
+</view>

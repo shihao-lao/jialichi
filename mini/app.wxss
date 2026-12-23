@@ -127,7 +127,13 @@ input {background:#f6f5f1;border-radius:20rpx;padding:0 24rpx;height:92rpx;min-h
 .photo-preview {width:160rpx;height:160rpx;border-radius:18rpx}
 .camera {height:52rpx;width:52rpx}
 .privacy {font-size:24rpx}
-.sync-tip {position:fixed;top:10rpx;right:24rpx;z-index:6;border-radius:18rpx;padding:8rpx 18rpx;background:#34281f;color:white;font-size:24rpx;pointer-events:none}
+.waiting-list {background:white;border-radius:30rpx;padding:18rpx 28rpx}
+.placeholder {width:54%;height:25rpx;border-radius:14rpx;background:#f1eee6}
+.placeholder.short {margin-top:20rpx;width:32%;height:20rpx}
+.small.placeholder {width:118rpx;height:118rpx}
+.mast .placeholder {background:#fff2c080;width:186rpx}
+.spin {box-sizing:border-box;width:32rpx;height:32rpx;border:4rpx solid #98612845;border-top-color:#704314;border-radius:50%;animation:rotate .8s linear infinite}
+@keyframes rotate {to{transform:rotate(360deg)}}
 @media (max-width:360px) {
   .muted,.count,.tag,.dish .muted,.navitem,.day-option,.privacy {font-size:12px}
   .bar .btn {padding:12rpx 20rpx}

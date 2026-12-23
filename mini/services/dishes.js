@@ -37,21 +37,42 @@ async function fetchDishes(page) {
       page.setData({ ['photos.' + key]: '' })
   }
   render(page, { dishes })
-  for (const d of dishes) {
-    if (page.closed || base !== page.base) return
-    if (d.asset && !page.data.photos[d.photoKey]) {
+  // Keep just one queue per family. Polls replace queued work, never wait for it.
+  const queue = page.thumbnails || (page.thumbnails = { active: false })
+  queue.items = dishes.filter((d) => d.asset && !page.data.photos[d.photoKey])
+  if (!queue.active) loadPhotos(page, queue)
+}
+async function loadPhotos(page, queue) {
+  queue.active = true
+  const base = page.base
+  const valid = () =>
+    !page.closed && page.base === base && page.thumbnails === queue
+  try {
+    while (valid() && queue.items.length) {
+      const { asset, photoKey } = queue.items.shift()
+      if (page.data.photos[photoKey]) continue
       let img
       try {
-        img = await api(base + '/assets/' + d.asset)
+        img = await api(base + '/assets/' + asset)
       } catch (e) {
-        // A missing thumbnail must not block the meal. Never swallow revoked access.
-        if (e.status === 404 || e.status >= 500) continue
-        if (e.offline) break
-        throw e
+        if (!valid() || e.stale || e.offline) return
+        if (e.status === 401 || e.status === 403) {
+          page.run(() => {
+            if (valid()) throw e
+          }, 'thumbnail')
+          return
+        }
+        continue
       }
-      if (page.closed || base !== page.base) return
-      page.setData({ ['photos.' + d.photoKey]: img.image })
+      if (!valid() || !page.data.dishes.some((d) => d.asset === asset)) continue
+      const patch = { ['photos.' + photoKey]: img.image }
+      const { form, modal } = page.data
+      if (modal === 'dish' && form.asset === asset && !form.temp && !form.img)
+        patch['form.img'] = img.image
+      page.setData(patch)
     }
+  } finally {
+    queue.active = false
   }
 }
 function action(page, a, v) {
@@ -64,6 +85,7 @@ function action(page, a, v) {
   if (a === 'edit')
     return page.setData({
       modal: 'dish',
+      photoBusy: false,
       photoError: '',
       form: d
         ? { ...d, img: s.photos[d.photoKey] || '' }

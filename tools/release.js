@@ -39,8 +39,11 @@ try {
     'app.js',
     'app.json',
     'app.wxss',
+    'assets/share.png',
     'domain/meal.js',
     'pages/online.js',
+    'pages/family.wxss',
+    'pages/household.wxss',
     'pages/privacy.json',
     'pages/privacy.wxss',
     'services/photo.js',
@@ -52,10 +55,17 @@ try {
     ...['api', 'dishes', 'meals', 'members', 'wishes'].map(
       (name) => 'services/' + name + '.js'
     ),
-    ...['footer', 'header', 'members', 'status'].map(
+    ...['footer', 'header', 'members', 'status', 'account'].map(
       (name) => 'components/' + name + '.wxml'
     ),
     ...[
+      'person',
+      'person-active',
+      'pencil',
+      'letter',
+      'shield',
+      'feedback',
+      'clean',
       'pot',
       'camera',
       'check',
@@ -134,7 +144,12 @@ try {
   )
   for (const file of ['components/header.wxml', 'components/footer.wxml'])
     transform(file, (s) =>
-      s.replaceAll('online?display:people[who]', 'display')
+      s
+        .replaceAll('online?display:people[who]', 'display')
+        .replace(
+          '<block wx:if="{{!online&&tab===3}}"><include src="../components/profile-sheets.wxml"/></block>',
+          ''
+        )
     )
   const expected = new Set([
     'project.config.json',

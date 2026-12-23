@@ -1,0 +1,100 @@
+<block wx:if="{{tab===3}}">
+  <view
+    class="paper row home-line preference"
+    bindtap="tap"
+    data-a="open"
+    data-v="myFamily"
+    aria-label="我的家庭，{{home}}，{{people.length}} 位成员，切换体验身份"
+  >
+    <image mode="aspectFill" class="home-icon" src="/assets/house.svg" />
+    <view class="grow">
+      <view class="household-name">{{home}}</view>
+      <view class="muted">
+        {{chef?'家庭大厨':'家人'}} · {{people.length}} 位成员
+      </view>
+    </view>
+    <view class="avatar-list">
+      <view wx:for="{{people}}" wx:key="*this" class="portrait portrait-{{index}}">
+        {{item[0]}}
+      </view>
+    </view>
+    <view class="chevron"></view>
+  </view>
+  <view class="paper diary">
+    <view class="row diary-head">
+      <view class="diary-title">饮食记录</view>
+      <view
+        class="row date-link"
+        bindtap="tap"
+        data-a="month"
+        data-v="0"
+        aria-label="{{logLabel}}，打开日历"
+      >
+        <image mode="aspectFill" src="/assets/calendar.svg" />{{logLabel}}
+      </view>
+    </view>
+    <view class="week">
+      <view
+        wx:for="{{weekDays}}" wx:key="id"
+        class="date-cell {{item.style}}"
+        bindtap="tap"
+        data-a="logDay"
+        data-v="{{item.id}}"
+        aria-role="button"
+        aria-label="{{item.label}}"
+        aria-pressed="{{item.id===logDate}}"
+      >
+        {{item.weekday}}<text class="number">{{item.num}}</text>
+      </view>
+    </view>
+    <view
+      wx:for="{{entries}}" wx:key="slot"
+      class="row diary-row"
+      bindtap="tap"
+      data-a="logMeal"
+      data-v="{{index}}"
+      aria-role="button"
+      aria-label="{{slots[index]}}，{{item.text||'记一餐'}}"
+    >
+      <view class="meal-track">
+        <image mode="aspectFill" src="/assets/meal{{index}}.svg" />
+      </view>
+      <view class="grow">
+        <view class="row meal-label">
+          {{slots[index]}}<text wx:if="{{item.sample}}" class="sample-mark"
+            >示例</text
+          >
+        </view>
+        <view class="food-text">
+          {{item.text||(item.served.length?'可从开饭菜单添加':'还没记录')}}
+        </view>
+      </view>
+      <block wx:if="{{item.text}}">
+        <view wx:if="{{item.images.length}}" class="food-shots">
+          <image mode="aspectFill" wx:for="{{item.images}}" wx:key="*this" src="{{item}}" />
+        </view>
+        <view class="chevron"></view>
+      </block>
+      <view wx:if="{{!item.text}}" class="record-add">
+        <view class="plus-mark"></view>
+        记一餐
+      </view>
+    </view>
+  </view>
+  <view class="paper preferences">
+    <view class="row preference" bindtap="tap" data-a="taste">
+      <image mode="aspectFill" src="/assets/kind2.svg" />口味与忌口
+      <view class="muted summary">{{tasteSummary||'去设置'}}</view>
+      <view class="chevron"></view>
+    </view>
+    <view class="row preference" bindtap="tap" data-a="preferences">
+      <image mode="aspectFill" src="/assets/settings.svg" />个人设置
+      <view class="muted summary">
+        默认{{slots[defaultMeal]}} · {{showExamples?'显示示例':'仅看自己'}}
+      </view>
+      <view class="chevron"></view>
+    </view>
+  </view>
+  <navigator class="privacy-link-local" url="/pages/privacy">用户隐私保护指引</navigator>
+  <view class="profile-footer">本机体验 · 数据仅保存在当前设备</view>
+</block>
