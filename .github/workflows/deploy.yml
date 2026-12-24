@@ -163,9 +163,29 @@ jobs:
       - name: Upload to WeChat development versions only
         if: steps.key.outputs.ready == 'true'
         env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          WX_EGRESS_KEY: ${{ secrets.WX_EGRESS_KEY }}
           WX_UPLOAD_KEY: ${{ secrets.WX_UPLOAD_KEY }}
           NODE_PATH: ${{ runner.temp }}/wx/node_modules
         run: |
+          set -euo pipefail
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'if [[ -n ${pid:-} ]]; then sudo kill "$pid" || true; fi; rm -rf "$tmp"' EXIT
+          printf '%s\n' "$WX_EGRESS_KEY" | tr -d '\r' > "$tmp/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$tmp/hosts"
+          host=$(printf '%s' "$SSH_HOST" | tr -d '\r\n')
+          unset WX_EGRESS_KEY SSH_HOST SSH_KNOWN_HOSTS
+          # Keep TLS end-to-end. Only the WeChat API uses the fixed outbound IP.
+          sudo -n ssh -F /dev/null -NT -i "$tmp/key" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/hosts" \
+            -o ConnectTimeout=15 -o ExitOnForwardFailure=yes -o ServerAliveInterval=20 \
+            -L 127.0.0.1:443:servicewechat.com:443 "jlc-wx-egress@$host" &
+          pid=$!
+          echo '127.0.0.1 servicewechat.com' | sudo tee -a /etc/hosts >/dev/null
+          curl --noproxy '*' --retry 5 --retry-connrefused --connect-timeout 8 --max-time 20 \
+            -sS -o /dev/null https://servicewechat.com/
           node <<'JS'
           const ci = require('miniprogram-ci')
           const project = new ci.Project({
