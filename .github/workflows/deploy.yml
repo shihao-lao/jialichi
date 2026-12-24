@@ -117,3 +117,73 @@ jobs:
             -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=20 \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$PWD/known_hosts" \
             "root@$host" "$action $GITHUB_SHA $hash" < "$file"
+
+  mini:
+    name: Build WeChat trial and upload development version
+    needs: deploy
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    environment: develop
+    timeout-minutes: 15
+    concurrency:
+      group: wechat-develop
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Build trial with test API
+        env:
+          WX_APP_ID: wxb74dca54f3f28d52
+          API_URL: https://test-api.kamid.me
+        run: |
+          dir=$(node tools/release.js trial)
+          mv "$dir" work/trial
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wechat-trial-${{ github.sha }}
+          path: work/trial/
+          if-no-files-found: error
+          retention-days: 7
+      - id: key
+        name: Check WeChat upload key
+        env:
+          HAS_KEY: ${{ secrets.WX_UPLOAD_KEY != '' }}
+        run: |
+          echo "ready=$HAS_KEY" >> "$GITHUB_OUTPUT"
+          if [[ "$HAS_KEY" != true ]]; then
+            echo "::warning::WeChat upload skipped. Configure develop secret WX_UPLOAD_KEY."
+            echo "仅构建体验包，未上传微信。请在 develop 环境设置 WX_UPLOAD_KEY。" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - if: steps.key.outputs.ready == 'true'
+        run: npm install --prefix "$RUNNER_TEMP/wx" --no-audit --no-fund miniprogram-ci@2.1.31
+      - name: Upload to WeChat development versions only
+        if: steps.key.outputs.ready == 'true'
+        env:
+          WX_UPLOAD_KEY: ${{ secrets.WX_UPLOAD_KEY }}
+          NODE_PATH: ${{ runner.temp }}/wx/node_modules
+        run: |
+          node <<'JS'
+          const ci = require('miniprogram-ci')
+          const project = new ci.Project({
+            appid: require('./work/trial/project.config.json').appid,
+            projectPath: require('path').resolve('work/trial'),
+            type: 'miniProgram',
+            privateKey: process.env.WX_UPLOAD_KEY
+          })
+          const version = '1.0.' + process.env.GITHUB_RUN_NUMBER
+          ci.upload({
+            project, version, robot: 1,
+            desc: 'develop ' + process.env.GITHUB_SHA.slice(0, 8),
+            setting: { useProjectConfig: true }
+          }).then(() => {
+            require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+              '微信开发版上传成功，机器人 1，版本 ' + version + '\n')
+          }).catch(err => {
+            console.error('WeChat upload failed', err.code || err.errCode || 'unknown')
+            process.exit(1)
+          })
+          JS
