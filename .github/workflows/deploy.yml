@@ -137,7 +137,7 @@ jobs:
           node-version: '22'
       - name: Build trial with test API
         env:
-          WX_APP_ID: wxb74dca54f3f28d52
+          WX_APP_ID: ${{ secrets.WX_APP_ID }}
           API_URL: https://test-api.kamid.me
         run: |
           dir=$(node tools/release.js trial)
