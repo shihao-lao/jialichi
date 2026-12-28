@@ -223,6 +223,83 @@ test('我的页面自动同步静默，编辑昵称保留输入，保存时只�
   assert.equal(p.data.modal, '')
   assert.equal(p.data.pendingAction, '')
 })
+test('联网头像仅保存时上传，重试复用请求号，轮询复用图片，移除和退出清除缓存', async () => {
+  const f = familyFixture('member')
+  const { p, calls, profile, group, respond } = f
+  await p.onLoad()
+  let fail = true
+  f.respond = (o) => {
+    if (o.header['X-Jlc-Action'] === 'update') {
+      if (fail) {
+        fail = false
+        o.fail()
+        return true
+      }
+      profile.avatarKey = o.data.avatar ? 'revision' : null
+      group.members[0].avatarKey = profile.avatarKey
+      o.success({
+        statusCode: 200,
+        data: { data: { ok: true, avatarKey: profile.avatarKey } }
+      })
+      return true
+    }
+    if (o.url.endsWith('/me/avatar')) {
+      o.success({
+        statusCode: 200,
+        data: { data: { avatarKey: 'revision', image: 'photo' } }
+      })
+      return true
+    }
+    return respond(o)
+  }
+  global.wx.requirePrivacyAuthorize = ({ success }) => success()
+  global.wx.chooseMedia = ({ success }) =>
+    success({
+      tempFiles: [{ tempFilePath: 'data:image/jpeg;base64,/9j/AA==' }]
+    })
+  await p.click('profile')
+  await p.click('avatar')
+  const edits = () => calls.filter((o) => o.header['X-Jlc-Action'] === 'update')
+  assert.equal(edits().length, 0)
+  await p.click('nickname')
+  assert.equal(p.data.modal, 'nickname')
+  assert.match(p.data.draftAvatar, /base64/)
+  await p.click('nickname')
+  assert.equal(
+    edits()[0].header['X-Request-Id'],
+    edits()[1].header['X-Request-Id']
+  )
+  assert.deepEqual(edits()[1].data, { avatar: '/9j/AA==' })
+  await p.refresh()
+  assert.equal(p.data.avatar, 'photo')
+  assert.equal(calls.filter((o) => o.url.endsWith('/me/avatar')).length, 1)
+  await p.click('profile')
+  await p.click('resetAvatar')
+  await p.click('open', '')
+  await p.busy
+  assert.equal(p.data.avatar, 'photo')
+  await p.click('profile')
+  await p.click('resetAvatar')
+  await p.click('nickname')
+  assert.equal(edits()[2].data.avatar, null)
+  assert.equal(p.data.avatar, '')
+  let late
+  f.group.members[1].avatarKey = 'late'
+  f.respond = (o) => {
+    if (!o.url.endsWith('/avatars/late')) return respond(o)
+    late = () =>
+      o.success({
+        statusCode: 200,
+        data: { data: { avatarKey: 'late', image: 'old' } }
+      })
+    return true
+  }
+  await p.refresh()
+  p.clearFamily()
+  late()
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.deepEqual(p.data.avatarPhotos, {})
+})
 test('我的家庭展示准确人数和申请数，家庭满员时保留申请，空出名额后才能批准', async () => {
   const f = familyFixture('admin')
   const { p, group, calls } = f

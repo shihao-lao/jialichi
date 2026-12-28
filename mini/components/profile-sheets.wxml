@@ -12,10 +12,8 @@
     data-v="{{index}}"
   >
     <view class="portrait portrait-{{index}}">
-      <image mode="aspectFill"
-        wx:if="{{index===2}}"
-        src="/assets/chef.svg"
-      />{{index===2?'':item[0]}}
+      <image mode="aspectFill" wx:if="{{avatars[index]}}" src="{{avatars[index]}}" />
+      <text wx:if="{{!avatars[index]}}">{{item[0]}}</text>
     </view>
     <view class="grow">
       <view class="name">{{item}}</view>
@@ -30,7 +28,6 @@
   </view>
 </block>
 <block wx:if="{{modal==='profile'}}">
-  <view class="heading">编辑资料</view>
   <label
     >我的昵称<input
       placeholder="输入昵称"

@@ -7,9 +7,15 @@
     aria-label="{{display}}，编辑资料"
   >
     <block wx:if="{{!online||identified}}">
-      <div class="account-name">{{display}}</div>
-      <div class="profile-edit">
-        <img src="/assets/pencil.svg" alt="" />编辑资料
+      <div class="portrait account-avatar">
+        <img wx:if="{{avatar}}" src="{{avatar}}" alt="" />
+        <span wx:if="{{!avatar}}">{{display[0]}}</span>
+      </div>
+      <div class="account-copy">
+        <div class="account-name">{{display}}</div>
+        <div class="profile-edit">
+          <img src="/assets/pencil.svg" alt="" />编辑资料
+        </div>
       </div>
     </block>
     <div wx:if="{{online&&!identified}}" class="placeholder"></div>

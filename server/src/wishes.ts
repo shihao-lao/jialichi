@@ -5,7 +5,8 @@ export async function wishes({ c, uid, fid, path, role, method, b }: Context) {
   if (path === '/wishes' && method === 'GET') {
     return (
       await c.query(
-        `select w.id,w.name,w.note,u.name as author,w.state,d.live
+        `select w.id,w.name,w.note,u.name as author,w.state,d.live,
+ case when w.state='published' and d.live then d.id end as "dishId"
  from wishes w join users u on u.id=w.uid
  left join dishes d on d.family_id=w.family_id and d.id=w.dish_id
  where w.family_id=$1 and (($2 and w.state='pending') or w.uid=$3)

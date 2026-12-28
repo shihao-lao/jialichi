@@ -1,4 +1,51 @@
 const { api, unique } = require('./api')
+// Only pull new revisions on the profile page. Never persist other members' images.
+function syncAvatars(page, own, roster) {
+  const wanted = new Set(roster.map((m) => m.avatarKey).filter(Boolean))
+  if (own) wanted.add(own)
+  const cache = page.avatarCache || (page.avatarCache = new Map())
+  for (const key of cache.keys()) if (!wanted.has(key)) cache.delete(key)
+  const draw = () => {
+    const photos = {}
+    for (const [key, entry] of cache) if (entry.image) photos[key] = entry.image
+    const avatar = photos[page.data.avatarKey] || ''
+    page.setData({
+      avatar,
+      avatarPhotos: photos,
+      ...(page.data.modal === 'nickname' && !page.data.avatarChanged
+        ? { draftAvatar: avatar }
+        : {})
+    })
+  }
+  const changed = page.data.avatarKey !== own
+  if (changed) page.setData({ avatarKey: own })
+  if (
+    changed ||
+    Object.keys(page.data.avatarPhotos || {}).some((key) => !wanted.has(key))
+  )
+    draw()
+  for (const key of wanted) {
+    if (cache.has(key)) continue
+    const entry = {}
+    cache.set(key, entry)
+    const path = key === own ? '/me/avatar' : page.base + '/avatars/' + key
+    api(path)
+      .then((res) => {
+        if (
+          page.closed ||
+          page.avatarCache !== cache ||
+          cache.get(key) !== entry
+        )
+          return
+        if (res.avatarKey !== key || !res.image) return cache.delete(key)
+        entry.image = res.image
+        draw()
+      })
+      .catch(() => {
+        if (cache.get(key) === entry) cache.delete(key)
+      })
+  }
+}
 function confirmAction(content) {
   return new Promise((resolve) =>
     wx.showModal({
@@ -11,10 +58,61 @@ function confirmAction(content) {
 }
 async function members(page, a, v) {
   const base = page.base
+  if (a === 'closeEmpty') {
+    const fid = page.fid
+    if (!fid || !page.data.admin || page.data.memberCount !== 1) return
+    if (
+      !(await confirmAction(
+        '关闭「' +
+          page.data.home +
+          '」？仅限没有其他成员和业务记录的家庭。邀请和申请将失效，账号与个人饮食记录会保留。'
+      )) ||
+      page.closed ||
+      page.fid !== fid
+    )
+      return
+    try {
+      const result = await api(base + '/close-empty', 'POST')
+      if (!result?.closed) throw Object.assign(new Error(), { unknown: true })
+    } catch (e) {
+      if (e.errorCode === 'FAMILY_NOT_EMPTY') {
+        page.deferred = true
+        throw e
+      }
+      if (e.status !== 404 && !e.offline && !e.unknown && !(e.status >= 500))
+        throw e
+      const { homes } = await api('/me')
+      if (homes.some((h) => h.id === fid))
+        throw new Error('尚未确认关闭，请刷新家庭后重试')
+    }
+    if (page.closed || page.fid !== fid) return
+    page.clearFamily()
+    wx.showToast({ title: '已退出原家庭', icon: 'none' })
+    return page.load()
+  }
   if (a === 'nickname') {
     const name = page.data.nickname.trim()
     if (!name) throw new Error('请填写昵称')
-    await api('/me', 'PATCH', { name })
+    const s = page.data
+    const payload = {}
+    if (name !== s.display || !s.avatarChanged) payload.name = name
+    if (s.avatarChanged)
+      payload.avatar = s.draftAvatar ? s.draftAvatar.split(',')[1] : null
+    const last = page.profileAttempt
+    if (!last || last.name !== payload.name || last.avatar !== payload.avatar)
+      page.profileAttempt = { ...payload, id: unique() }
+    const result = await api('/me', 'PATCH', payload, page.profileAttempt.id)
+    if (s.avatarChanged && !Object.hasOwnProperty.call(result, 'avatarKey'))
+      throw new Error('服务端暂不支持修改头像')
+    page.profileAttempt = null
+    if (page.closed) return
+    page.setData({
+      modal: '',
+      draftAvatar: '',
+      avatarChanged: false,
+      display: name
+    })
+    wx.showToast({ title: '资料已保存', icon: 'success' })
   } else if (a === 'invite') {
     if (!page.data.canInvite || !page.data.chef || !page.fid) return
     page.setData({ invitePanel: true, shareError: '' })
@@ -47,14 +145,16 @@ async function members(page, a, v) {
       })
     } catch (e) {
       if (![400, 404, 409].includes(e.status)) throw e
-      page.query.invite = ''
+      if (page.closed) return
+      if (e.errorCode !== 'FAMILY_FULL') page.query.invite = ''
       page.setData({
         invite: null,
+        fullInvite: e.errorCode === 'FAMILY_FULL',
         inviteError:
           {
             INVITE_REVOKED: '邀请已撤销，请家人重新分享。',
             INVITE_EXPIRED: '邀请已过期，请家人重新分享。',
-            FAMILY_FULL: '这个家庭人数已满，请联系家庭管理员。',
+            FAMILY_FULL: '家庭已满，最多 10 人。空出名额后可重试。',
             HAS_FAMILY: '请先退出当前家庭，再加入其他家庭。'
           }[e.errorCode] || '邀请无效，请家人重新分享。'
       })
@@ -65,7 +165,7 @@ async function members(page, a, v) {
       return wx.redirectTo({ url: '/pages/menu' })
     }
     if (invite.state === 'pending') page.query.invite = ''
-    page.setData({ invite, inviteError: '' })
+    page.setData({ invite, inviteError: '', fullInvite: false })
     return
   } else if (a === 'revoke') {
     const card = page.data.invites.find((item) => item.id === v)
@@ -128,4 +228,4 @@ async function members(page, a, v) {
   } else return
   await page.load()
 }
-module.exports = { members, confirmAction }
+module.exports = { members, confirmAction, syncAvatars }

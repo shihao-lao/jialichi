@@ -41,17 +41,28 @@ try {
     'app.wxss',
     'assets/share.png',
     'domain/meal.js',
+    'domain/diary.js',
+    'services/diary.js',
+    'pages/diary.json',
+    'pages/diary.wxss',
     'pages/online.js',
     'pages/family.wxss',
     'pages/household.wxss',
     'pages/privacy.json',
     'pages/privacy.wxss',
     'services/photo.js',
+    'services/avatar.js',
     'pages/login.json',
     'pages/login.wxss',
-    ...['menu', 'table', 'family', 'kitchen', 'login', 'privacy'].flatMap(
-      (page) => ['pages/' + page + '.js', 'pages/' + page + '.wxml']
-    ),
+    ...[
+      'menu',
+      'table',
+      'family',
+      'kitchen',
+      'login',
+      'privacy',
+      'diary'
+    ].flatMap((page) => ['pages/' + page + '.js', 'pages/' + page + '.wxml']),
     ...['api', 'dishes', 'meals', 'members', 'wishes'].map(
       (name) => 'services/' + name + '.js'
     ),
@@ -59,6 +70,8 @@ try {
       (name) => 'components/' + name + '.wxml'
     ),
     ...[
+      'calendar',
+      'settings',
       'person',
       'person-active',
       'pencil',

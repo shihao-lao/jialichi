@@ -2,6 +2,9 @@ function day(d = new Date()) {
   const cn = new Date(d.getTime() + 8 * 3600000)
   return cn.toISOString().slice(0, 10)
 }
+function shiftDate(id, by) {
+  return new Date(Date.parse(id) + by * 86400000).toISOString().slice(0, 10)
+}
 function calendar(selected, now = new Date()) {
   const today = day(now)
   const tomorrow = day(new Date(now.getTime() + 86400000))
@@ -81,6 +84,7 @@ function canAdvance(status, next) {
 module.exports = {
   hasChanges,
   day,
+  shiftDate,
   calendar,
   archive,
   toggle,

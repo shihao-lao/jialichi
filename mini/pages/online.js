@@ -1,5 +1,6 @@
 const { api, message, logout } = require('../services/api')
-const { members } = require('../services/members')
+const { members, syncAvatars } = require('../services/members')
+const { beginAvatar, chooseAvatar, resetAvatar } = require('../services/avatar')
 const { fetchDishes, action } = require('../services/dishes')
 const meals = require('../services/meals')
 const { refreshWishes, wishAction } = require('../services/wishes')
@@ -19,6 +20,8 @@ const feedback = new Set([
   'store',
   'live',
   'create',
+  'closeEmpty',
+  'locate',
   'nickname',
   'invite',
   'apply',
@@ -215,6 +218,9 @@ module.exports = (tab) => ({
     return true
   },
   clearFamily() {
+    this.avatarCache = null
+    this.avatarTask = null
+    this.profileAttempt = null
     this.dishAttempt = null
     this.thumbnails = null
     this.card = null
@@ -241,8 +247,14 @@ module.exports = (tab) => ({
       requestCount: 0,
       inviteCount: 0,
       uid: '',
+      elder: false,
       display: '',
       nickname: '',
+      avatar: '',
+      avatarKey: '',
+      avatarPhotos: {},
+      draftAvatar: '',
+      avatarBusy: false,
       shareId: '',
       invite: null,
       inviteError: '',
@@ -289,6 +301,7 @@ module.exports = (tab) => ({
       pending: [],
       invites: [],
       wishes: [],
+      focusDish: '',
       form: {},
       home: ''
     })
@@ -369,6 +382,15 @@ module.exports = (tab) => ({
           this.setData({ modal: '' })
           this.deferred = action !== 'sync'
         }
+        if (e.errorCode === 'FAMILY_FULL' && action === 'approve')
+          this.deferred = true
+        if (
+          ['confirm', 'done', 'reopen', 'next'].includes(action) &&
+          (e.offline || e.status >= 500)
+        ) {
+          this.setData({ modal: '' })
+          this.deferred = true
+        }
         const error = message(e)
         if (action === 'invite') {
           this.setData({ shareError: error })
@@ -396,12 +418,25 @@ module.exports = (tab) => ({
     return this.busy
   },
   async load() {
-    const { uid, name, homes, applications = [], serverTime } = await api('/me')
+    const {
+      uid,
+      name,
+      avatarKey,
+      homes,
+      applications = [],
+      serverTime
+    } = await api('/me')
     if (this.closed) return
     this.clockOffset = Number.isFinite(serverTime) ? serverTime - Date.now() : 0
     const h = homes[0]
+    const elder = wx.getStorageSync('elder:' + uid) === true
+    if (tab === 1 && elder && !this.query.table)
+      return wx.redirectTo({ url: '/pages/diary?home=1' })
     const chef = !!h && h.role !== 'member'
-    if (this.fid && (this.fid !== h?.id || this.data.uid !== uid))
+    if (
+      (this.fid && this.fid !== h?.id) ||
+      (this.data.uid && this.data.uid !== uid)
+    )
       this.clearFamily()
     if (h) this.restrictRole(h.role)
     if (tab === 3 && !this.query.invite) {
@@ -416,6 +451,7 @@ module.exports = (tab) => ({
     this.base = '/families/' + this.fid
     this.setData({
       identified: true,
+      elder,
       uid,
       display: name,
       hasFamily: !!h,
@@ -428,12 +464,18 @@ module.exports = (tab) => ({
         ? await api(this.base + '/members')
         : { members: [], pending: [], invites: [] }
     if (this.closed) return
-    const canInvite = chef && group.canInvite !== false
+    if (tab === 3) syncAvatars(this, avatarKey || '', group.members)
+    const memberLimit = group.memberLimit ?? h?.memberLimit
+    const canInvite =
+      chef &&
+      (group.canInvite ?? h?.canInvite ?? true) &&
+      (!memberLimit || group.members.length < memberLimit)
     const currentCard =
       chef && this.card && group.invites.find((i) => i.id === this.card.id)
     if (!currentCard) this.card = null
     this.setData({
       ...group,
+      memberLimit: memberLimit || 0,
       memberCount: group.members.length,
       requestCount: group.pending.length,
       inviteCount: group.invites.length,
@@ -479,11 +521,12 @@ module.exports = (tab) => ({
       this.query.add = ''
       action(this, 'edit')
     }
-    if (this.query.invite && !this.data.invite) await members(this, 'inspect')
+    if (this.query.invite && !this.data.invite && !this.data.fullInvite)
+      await members(this, 'inspect')
     if (!this.closed) this.setData({ ready: true })
   },
   input(e) {
-    if (this.data.submitting) return
+    if (this.data.submitting || this.data.pendingAction === 'nickname') return
     if (e.currentTarget.dataset.k === 'note') {
       const note = e.detail.value
       return this.setData({ note, dirty: meals.draft(this, { note }) })
@@ -492,7 +535,12 @@ module.exports = (tab) => ({
   },
   tap(e) {
     const { a, v } = e.currentTarget.dataset
-    if (this.data.submitting) return
+    if (this.data.submitting || this.data.pendingAction === 'nickname') return
+    if (this.data.modal === 'nickname') {
+      if (a === 'avatar') return chooseAvatar(this)
+      if (a === 'resetAvatar') return resetAvatar(this)
+      if (a === 'nickname' && this.data.avatarBusy) return
+    }
     if (a === 'retry') {
       if (this.data.retrying) return
       this.setData({ retrying: v || 'error' })
@@ -508,6 +556,34 @@ module.exports = (tab) => ({
       !(tab === 3 && ['logout', 'clearCache'].includes(a))
     )
       return
+    if (a === 'diary') {
+      if (this.openingDiary) return
+      this.openingDiary = true
+      const served =
+        tab === 1 &&
+        v === 'served' &&
+        this.data.status === 2 &&
+        !this.data.future
+      return wx.navigateTo({
+        url:
+          '/pages/diary' +
+          (served ? '?slot=' + this.data.slot + '&date=' + this.data.date : ''),
+        complete: () => {
+          this.openingDiary = false
+        }
+      })
+    }
+    if (a === 'elder' && tab === 3 && this.data.uid) {
+      const elder = !this.data.elder
+      try {
+        wx.setStorageSync('elder:' + this.data.uid, elder)
+      } catch {
+        return wx.showToast({ title: '设置未保存，请重试', icon: 'none' })
+      }
+      this.setData({ elder })
+      if (elder) return wx.redirectTo({ url: '/pages/diary?home=1' })
+      return
+    }
     if (a === 'manageMember') {
       const { admin, uid, members, managingUid } = this.data
       if (tab !== 3 || !admin || uid === v || !members.some((m) => m.uid === v))
@@ -526,6 +602,8 @@ module.exports = (tab) => ({
           return this.setData({ guide: false })
         }
         if (a === 'joinHelp') return this.setData({ joinHelp: !s.joinHelp })
+        if (a === 'recheckInvite' && this.query.invite)
+          return members(this, 'inspect')
         if (a === 'backHome') {
           this.query.invite = ''
           this.ignoreApplication = true
@@ -548,10 +626,45 @@ module.exports = (tab) => ({
           ].includes(a)
         )
           return meals.handle(this, a, v)
+        if (a === 'locate') {
+          const id = s.wishes.find((w) => w.id === v)?.dishId
+          if (!id) {
+            action(this, 'cat', 0)
+            return wx.showToast({
+              title: '请在菜单中查看上架菜品',
+              icon: 'none'
+            })
+          }
+          await meals.sync(this, s.slot, true)
+          if (this.closed) return
+          if (s.status)
+            return wx.showToast({
+              title: '已截止，请切换日期或餐次',
+              icon: 'none'
+            })
+          if (
+            !s.wishes.some((w) => w.id === v && w.dishId === id && w.live) ||
+            !s.dishes.some((d) => d.id === id && d.live)
+          )
+            return wx.showToast({
+              title: '菜品已不可用，请重新选择',
+              icon: 'none'
+            })
+          require('../services/dishes').render(this, { cat: 0 })
+          this.setData({ focusDish: id }, () =>
+            wx.pageScrollTo({
+              selector: '#dish-' + id,
+              offsetTop: -100,
+              duration: 250
+            })
+          )
+          return
+        }
         if (['suggest', 'sendWish', 'adopt', 'decline'].includes(a))
           return wishAction(this, a, v)
         if (a === 'profile' && tab === 3)
           return this.setData({
+            ...beginAvatar(this),
             modal: 'nickname',
             nickname: s.display,
             error: ''
@@ -592,6 +705,11 @@ module.exports = (tab) => ({
         }
         if (a === 'tab') return Number(v) === tab ? undefined : go(Number(v))
         if (a === 'open') {
+          if (s.modal === 'nickname') {
+            this.avatarTask = null
+            this.profileAttempt = null
+            this.setData({ draftAvatar: '', avatarBusy: false, error: '' })
+          }
           if (s.modal === 'dish') {
             this.dishAttempt = null
             this.setData({ photoBusy: false })

@@ -94,6 +94,16 @@ export async function migrate() {
           '007 blocked: multiple memberships, resolve before retry'
         )
       }
+      if (name === '009.sql') {
+        const oversized = await c.query(
+          'select 1 from family_members group by family_id having count(*)>10 limit 1'
+        )
+        check(
+          !oversized.rowCount,
+          503,
+          '009 blocked: family exceeds 10 members, review before retry'
+        )
+      }
       await c.query(readFileSync('server/migrations/' + name, 'utf8'))
       await c.query('insert into migrations values($1)', [name])
     }

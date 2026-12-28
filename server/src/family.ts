@@ -1,5 +1,44 @@
 import { randomBytes } from 'node:crypto'
-import { check, clean, hash, refreshMeals, type Context } from './db'
+import sharp from 'sharp'
+import { check, clean, Failure, hash, refreshMeals, type Context } from './db'
+
+async function avatarImage(value: unknown) {
+  const data = clean(value, 1400000)
+  const bytes = Buffer.from(data, 'base64')
+  check(
+    bytes.length <= 1048576 &&
+      bytes.toString('base64') === data &&
+      ['ffd8ff', '89504e'].includes(bytes.subarray(0, 3).toString('hex')),
+    422,
+    '请选择一兆以内的照片'
+  )
+  try {
+    return await sharp(bytes, { limitInputPixels: 20000000 })
+      .rotate()
+      .resize(256, 256, { fit: 'cover' })
+      .flatten({ background: '#fff2cf' })
+      .jpeg({ quality: 82 })
+      .toBuffer()
+  } catch {
+    throw new Failure(422, '头像无法读取，请换一张')
+  }
+}
+
+export const FAMILY_MEMBER_LIMIT = 10
+
+async function checkRoom(c: Context['c'], fid: string) {
+  const { rows } = await c.query(
+    'select count(*)::int as total from family_members where family_id=$1',
+    [fid]
+  )
+  check(
+    rows[0].total < FAMILY_MEMBER_LIMIT,
+    409,
+    `家庭已满，最多 ${FAMILY_MEMBER_LIMIT} 人`,
+    'FAMILY_FULL'
+  )
+}
+
 // Serialize applications, creation and approvals for the same user across families.
 export async function lockMembership(c: Context['c'], uid: string) {
   await c.query('select id from users where id=$1 for no key update', [uid])
@@ -14,6 +53,8 @@ export async function addMember(
   uid: string,
   role: 'admin' | 'member'
 ) {
+  // Approval holds the family row lock until both membership and status commit.
+  await checkRoom(c, fid)
   const result = await c.query(
     'insert into family_members(family_id,uid,role) values($1,$2,$3) on conflict (uid) do nothing',
     [fid, uid, role]
@@ -30,17 +71,48 @@ export async function family(ctx: Context) {
   const { c, uid, fid, path, role, b, method } = ctx
   const admin = role === 'admin',
     chef = role !== 'member'
+  // A key identifies one revision, never permission to read another family.
+  if (
+    method === 'GET' &&
+    (path === '/v1/me/avatar' || (fid && path.startsWith('/avatars/')))
+  ) {
+    const key = path.slice('/avatars/'.length)
+    if (fid) check(/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(key))
+    const result = fid
+      ? await c.query(
+          'select avatar,avatar_key from users u join family_members m on m.uid=u.id where m.family_id=$1 and u.avatar_key=$2',
+          [fid, key]
+        )
+      : await c.query('select avatar,avatar_key from users where id=$1', [uid])
+    const row = result.rows[0]
+    check(row?.avatar, 404, '头像不存在')
+    return {
+      avatarKey: row.avatar_key,
+      image: 'data:image/jpeg;base64,' + row.avatar.toString('base64')
+    }
+  }
   if (path === '/v1/me' && method === 'PATCH') {
+    const changeAvatar = Object.hasOwn(b, 'avatar')
+    const name = changeAvatar && b.name === undefined ? null : clean(b.name, 16)
+    const image =
+      changeAvatar && b.avatar !== null ? await avatarImage(b.avatar) : null
     const memberships = await c.query(
       'select id from families where id in (select family_id from family_members where uid=$1) for update',
       [uid]
     )
-    await c.query('update users set name=$2 where id=$1', [
-      uid,
-      clean(b.name, 16)
-    ])
-    for (const row of memberships.rows) await refreshMeals(c, row.id)
-    return { ok: true }
+    const { rows } = await c.query(
+      `update users set name=coalesce($2,name),
+        avatar=case when $3 then $4::bytea else avatar end,
+        avatar_key=case when not $3 then avatar_key
+          when $4::bytea is null then null else gen_random_uuid() end
+        where id=$1 returning avatar_key as "avatarKey"`,
+      [uid, name, changeAvatar, image]
+    )
+    if (name !== null)
+      for (const row of memberships.rows) await refreshMeals(c, row.id)
+    return changeAvatar
+      ? { ok: true, avatarKey: rows[0].avatarKey }
+      : { ok: true }
   }
   if (path === '/v1/join-requests' && method === 'POST') {
     check(b.apply === undefined || typeof b.apply === 'boolean')
@@ -83,6 +155,7 @@ export async function family(ctx: Context) {
         [...args, invite.id]
       )
     ).rows[0]
+    if (!old) await checkRoom(c, invite.family_id)
     let applicationId = old?.id
     if (b.apply && !old) {
       await c.query(
@@ -106,10 +179,42 @@ export async function family(ctx: Context) {
     }
   }
   if (!fid) return
+  if (method === 'POST' && path === '/close-empty') {
+    check(admin, 403, '仅管理员可关闭家庭')
+    check(!Object.keys(b).length)
+    // api.ts holds FOR UPDATE on the family, also for approvals and invite use.
+    const busy = await c.query(
+      `select 1 where
+         exists(select 1 from family_members where family_id=$1 and uid<>$2)
+         or exists(select 1 from dishes where family_id=$1)
+         or exists(select 1 from assets where family_id=$1)
+         or exists(select 1 from wishes where family_id=$1)
+         or exists(select 1 from orders where family_id=$1)
+         or exists(select 1 from meal_dishes where family_id=$1)
+         or exists(select 1 from meals where family_id=$1 and
+           (status is distinct from 'OPEN' or round_no<>1 or confirmed_at is not null or confirmed_by is not null))`,
+      [fid, uid]
+    )
+    check(
+      !busy.rowCount,
+      409,
+      '家庭仍有成员或记录，请先转让或联系人工处理',
+      'FAMILY_NOT_EMPTY'
+    )
+    await c.query('delete from join_requests where family_id=$1', [fid])
+    await c.query('delete from invitations where family_id=$1', [fid])
+    await c.query('delete from meals where family_id=$1', [fid])
+    await c.query('delete from family_members where family_id=$1 and uid=$2', [
+      fid,
+      uid
+    ])
+    await c.query('delete from families where id=$1', [fid])
+    return { closed: true }
+  }
   if (method === 'GET' && path === '/members') {
     const members = (
       await c.query(
-        'select uid,role,name from family_members join users on users.id=uid where family_id=$1',
+        'select uid,role,name,avatar_key as "avatarKey" from family_members join users on users.id=uid where family_id=$1',
         [fid]
       )
     ).rows
@@ -129,10 +234,17 @@ export async function family(ctx: Context) {
           )
         ).rows
       : []
-    return { members, pending, invites }
+    return {
+      members,
+      pending,
+      invites,
+      memberLimit: FAMILY_MEMBER_LIMIT,
+      canInvite: chef && members.length < FAMILY_MEMBER_LIMIT
+    }
   }
   if (path === '/invites' && method === 'POST') {
     check(chef, 403, '仅厨师可邀请')
+    await checkRoom(c, fid)
     const token = randomBytes(24).toString('hex')
     const { id } = (
       await c.query(

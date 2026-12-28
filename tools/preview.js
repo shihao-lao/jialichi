@@ -76,6 +76,7 @@ function bundleCode() {
     'domain/meal',
     'services/samples',
     'services/local',
+    'services/avatar',
     'pages/demo',
     'profile'
   ]

@@ -3,12 +3,19 @@ const wx = {
   getStorageSync: (k) => JSON.parse(localStorage.getItem(k)),
   setStorageSync: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
   showToast: ({ title }) => alert(title),
-  chooseMedia({ success }) {
+  requirePrivacyAuthorize: ({ success }) => success(),
+  chooseMedia({ success, fail }) {
     const file = document.createElement('input')
     file.type = 'file'
     file.accept = 'image/*'
+    file.oncancel = () => fail?.({ errMsg: 'cancel' })
     file.onchange = () => {
+      if (!file.files.length) return file.oncancel()
       const img = new Image()
+      img.onerror = () => {
+        URL.revokeObjectURL(img.src)
+        fail?.({ errMsg: 'invalid image' })
+      }
       img.onload = () => {
         const c = document.createElement('canvas'),
           scale = Math.min(1, 640 / Math.max(img.width, img.height))
@@ -122,6 +129,7 @@ function Page(p) {
   }
   Object.assign(p.data, {
     guide: false,
+    focusDish: '',
     submitting: false,
     pendingAction: '',
     pendingTarget: '',

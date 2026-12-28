@@ -6,9 +6,13 @@
     <view class="profile-body">
       <include src="../components/status.wxml"/>
       <block wx:if="{{ready}}">
+        <view wx:if="{{!inviteError&&(!invite||invite.state!=='new')}}" class="paper diary-entry row" bindtap="tap" data-a="diary">
+          <image class="inline-icon" src="/assets/calendar.svg"/><view class="grow">记一餐<view class="muted">饮食日历 · 近七天回顾</view></view><text>仅自己可见 ›</text>
+        </view>
         <view wx:if="{{inviteError}}" class="paper join-card">
           <view class="diary-title">无法加入家庭</view>
           <view class="join-copy">{{inviteError}}</view>
+          <view wx:if="{{fullInvite}}" class="join-help" bindtap="tap" data-a="recheckInvite">重新检查名额</view>
           <view class="btn" bindtap="tap" data-a="backHome">返回我的家庭</view>
         </view>
         <view wx:elif="{{invite}}" class="paper card join-card">
@@ -36,6 +40,7 @@
         <block wx:else><include src="../components/members.wxml"/></block>
       </block>
       <view class="paper preferences">
+        <view wx:if="{{identified}}" class="row preference" bindtap="tap" data-a="open" data-v="settings"><image src="/assets/settings.svg"/>个人设置<text class="summary">长辈模式{{elder?'已开':'已关'}}</text><view class="chevron"></view></view>
         <navigator class="row preference" url="/pages/privacy">
           <image src="/assets/shield.svg"/>用户隐私保护指引<view class="chevron"></view>
         </navigator>

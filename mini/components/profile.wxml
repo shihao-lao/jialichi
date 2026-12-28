@@ -15,7 +15,8 @@
     </view>
     <view class="avatar-list">
       <view wx:for="{{people}}" wx:key="*this" class="portrait portrait-{{index}}">
-        {{item[0]}}
+        <image mode="aspectFill" wx:if="{{avatars[index]}}" src="{{avatars[index]}}" />
+        <text wx:if="{{!avatars[index]}}">{{item[0]}}</text>
       </view>
     </view>
     <view class="chevron"></view>

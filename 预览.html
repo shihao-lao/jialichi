@@ -147,6 +147,13 @@ input {background:#f6f5f1;border-radius:2.6666666666666665rem;padding:0 3.2rem;h
   .dish .muted {margin-bottom:1.3333333333333333rem}
 }
 
+.wish-jump {min-height:44px;display:flex;align-items:center;font-weight:700;color:#286744;flex:none}
+.dish.located {outline:2px solid #398452;outline-offset:-2px}
+
+.diary-entry {min-height:56px;padding:1.8666666666666667rem 3.7333333333333334rem;margin-bottom:2.933333333333333rem;font-size:max(17px,4.266666666666667rem);font-weight:700}
+.diary-entry text {font-weight:500;color:#316741;font-size:max(14px,3.466666666666667rem)}
+.diary-entry:active{background:#fff4ce}
+
 .sheet,.nav,.bar,.mask{margin:auto;max-width:430px}.bar{max-width:calc(100rem - 48rem / 7.5)}
 ::selection{background:#ffda68;color:#30241c}
 :focus-visible{outline:2px solid #935014;outline-offset:2px}
@@ -161,14 +168,24 @@ body:has(.mask){overflow:hidden}
 .account {
   min-height: 30rem;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  width: 52%;
+  align-items: center;
+  gap: 3rem;
+  width: 65%;
+}
+.account-copy {
+  min-width: 0;
+}
+.account .account-avatar {
+  width: 17rem;
+  height: 17rem;
+  border: 0.9rem solid #fff8df;
+  box-shadow: 0 1rem 2rem #9752171a;
+  background: #fff0ca;
+  font-size: 7rem;
 }
 .account-name {
   max-width: 100%;
-  font-size: 7.6rem;
+  font-size: 6.6rem;
   font-weight: 900;
   line-height: 1.3;
   letter-spacing: 0.15rem;
@@ -182,13 +199,14 @@ body:has(.mask){overflow:hidden}
 }
 .profile-art {
   position: absolute;
-  width: 43rem;
-  height: 27rem;
+  width: 31rem;
+  height: 23rem;
   bottom: 8rem;
   right: 4.6rem;
   object-fit: contain;
 }
 .profile-edit {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   font-weight: 600;
@@ -258,6 +276,49 @@ body:has(.mask){overflow:hidden}
 .portrait img {
   height: 100%;
   width: 100%;
+}
+.avatar-editor,
+.avatar-choose,
+.avatar-label {
+  display: flex;
+  align-items: center;
+}
+.avatar-editor {
+  gap: 3rem;
+}
+.avatar-choose {
+  flex: 1;
+  gap: 3rem;
+}
+.avatar-editor .avatar-preview {
+  width: 18rem;
+  height: 18rem;
+  font-size: 7rem;
+  box-shadow: 0 0 0 0.8rem #fff4d7;
+}
+.avatar-label,
+.avatar-reset {
+  font-size: max(14px, 3.7rem);
+  min-height: 44px;
+  color: #674319;
+  font-weight: 600;
+}
+.avatar-label {
+  gap: 1.5rem;
+}
+.avatar-label img {
+  width: 5.5rem;
+  height: 5.5rem;
+}
+.avatar-reset {
+  line-height: 44px;
+  color: #705d4c;
+}
+.avatar-caption {
+  margin: 3rem 0 5rem;
+  font-size: max(13px, 3.4rem);
+  line-height: 1.6;
+  color: #766454;
 }
 .portrait-0 {
   background: #ffddcc;
@@ -580,6 +641,9 @@ body:has(.mask){overflow:hidden}
   <div class="day-option {{future?'day-active':''}}" bindtap="tap" data-a="date" data-v="{{tomorrow}}"><div wx:if="{{pendingAction==='date'&&pendingTarget===tomorrow}}" class="spin"></div>{{pendingAction==='date'&&pendingTarget===tomorrow?'':'明天'}}</div>
 </div>
 <block wx:if="{{tab===1&&ready}}">
+<div wx:if="{{online}}" class="paper diary-entry row" data-a="diary" data-v="{{status===2&&!future?'served':''}}" bindtap="tap">
+  <img class="inline-icon" src="/assets/calendar.svg"/><div class="grow">{{status===2&&!future?'从这顿选我吃过的菜':'记一餐'}}</div><text>仅自己可见 ›</text>
+</div>
 <div class="paper">
   <div class="row receipt">
     <div class="name">{{dateLabel}}{{slots[slot]}}<text class="count"> · {{list.length}} 道{{chef?'':'已点'}}</text></div>
@@ -647,7 +711,7 @@ body:has(.mask){overflow:hidden}
   </div>
   <div class="food-list">
     <div class="row list-head"><div class="name">{{categories[cat]}}{{cat?'':'菜品'}}</div><div class="muted">{{menuCount}} 道</div></div>
-    <div wx:for="{{menu}}" wx:key="id" class="dish {{item.picked&&!status?'picked-card':''}}">
+    <div wx:for="{{menu}}" wx:key="id" id="dish-{{item.id}}" class="dish {{focusDish===item.id?'located':''}} {{item.picked&&!status?'picked-card':''}}">
       <img class="pic" mode="aspectFill" src="{{item.img||(online&&item.photoKey&&photos[item.photoKey])||'/assets/pot.svg'}}"/>
       <div class="grow">
         <div class="name">{{item.name}}</div>
@@ -662,7 +726,7 @@ body:has(.mask){overflow:hidden}
     </div>
     <div wx:if="{{!menuCount&&!status}}" class="empty">
       <block wx:if="{{cat}}">这个分类还没有菜<div class="btn" bindtap="tap" data-a="cat" data-v="0">查看全部</div></block>
-      <block wx:if="{{!cat&&chef}}"><div class="name">今天准备做点什么？</div>
+      <block wx:if="{{!cat&&chef}}"><div class="name">{{future?'明天':'今天'}}准备做点什么？</div>
         <div class="muted">{{dishCount?'先去厨房上架菜品吧':'上传一道拿手菜，让家人来点吧'}}</div>
         <div class="btn" bindtap="tap" data-a="tab" data-v="2">去厨房</div>
       </block>
@@ -673,7 +737,8 @@ body:has(.mask){overflow:hidden}
     </div>
     <div wx:if="{{!chef&&wishCount}}" class="hint">
       <div class="name">我的意向</div>
-      <div wx:for="{{wishes}}" wx:key="id" class="line row"><div>{{item.name}}</div><div class="green">{{item.state==='pending'?'等大厨回复':item.state==='declined'?'暂不安排':item.live?'已上架，可点菜':'已下架'}}</div></div>
+      <div wx:for="{{wishes}}" wx:key="id" class="line row"><div>{{item.name}}</div><div class="green">{{item.state==='pending'?'等大厨回复':item.state==='declined'?'暂不安排':item.live?'已上架':'已下架'}}</div>
+        <div wx:if="{{online&&item.live&&item.state==='published'}}" class="wish-jump" bindtap="tap" data-a="locate" data-v="{{item.id}}">{{!item.dishId?'请查看菜单':status?'已截止，换一餐':'去点这道菜'}}</div></div>
     </div>
   </div>
 </div>
@@ -705,9 +770,15 @@ body:has(.mask){overflow:hidden}
     aria-label="{{display}}，编辑资料"
   >
     <block wx:if="{{!online||identified}}">
-      <div class="account-name">{{display}}</div>
-      <div class="profile-edit">
-        <img src="/assets/pencil.svg" alt="" />编辑资料
+      <div class="portrait account-avatar">
+        <img wx:if="{{avatar}}" src="{{avatar}}" alt="" />
+        <span wx:if="{{!avatar}}">{{display[0]}}</span>
+      </div>
+      <div class="account-copy">
+        <div class="account-name">{{display}}</div>
+        <div class="profile-edit">
+          <img src="/assets/pencil.svg" alt="" />编辑资料
+        </div>
       </div>
     </block>
     <div wx:if="{{online&&!identified}}" class="placeholder"></div>
@@ -731,7 +802,8 @@ body:has(.mask){overflow:hidden}
     </div>
     <div class="avatar-list">
       <div wx:for="{{people}}" class="portrait portrait-{{index}}">
-        {{item[0]}}
+        <img wx:if="{{avatars[index]}}" src="{{avatars[index]}}" alt="" />
+        <span wx:if="{{!avatars[index]}}">{{item[0]}}</span>
       </div>
     </div>
     <div class="chevron"></div>
@@ -822,10 +894,30 @@ body:has(.mask){overflow:hidden}
 <div class="mask" bindtap="tap" data-a="open" data-v=""></div>
 <div class="sheet"><div class="close" bindtap="tap" data-a="open" data-v="" aria-label="关闭">×</div>
 <div wx:if="{{error}}" class="hint">{{error}}</div>
-<block wx:if="{{online&&modal==='nickname'}}">
+<block wx:if="{{online&&modal==='settings'}}">
+  <div class="heading">个人设置</div>
+  <div class="name">长辈模式</div>
+  <div class="hint">首页先看今日三餐，放大记餐文字。只对这台设备上的当前账号生效。</div>
+  <div class="btn" bindtap="tap" data-a="elder">{{elder?'关闭':'开启'}}长辈模式</div>
+</block>
+<block wx:if="{{modal==='nickname'||modal==='profile'}}">
 <div class="heading">编辑资料</div>
-<label>我的昵称<input maxlength="16" value="{{nickname}}" placeholder="输入昵称" data-k="nickname" bindinput="input"/></label>
-<div class="btn" bindtap="tap" data-a="nickname">{{pendingAction==='nickname'?'保存中…':'保存'}}</div>
+<div class="avatar-editor">
+  <div class="avatar-choose" bindtap="tap" data-a="avatar" aria-role="button" aria-label="更换头像，从相册选择或拍照">
+    <div class="portrait avatar-preview">
+      <img wx:if="{{draftAvatar}}" mode="aspectFill" src="{{draftAvatar}}"/>
+      <text wx:if="{{!draftAvatar}}">{{display[0]}}</text>
+    </div>
+    <div class="avatar-label"><img src="/assets/camera.svg"/>{{avatarBusy?'处理图片中…':'更换头像'}}</div>
+  </div>
+  <div wx:if="{{draftAvatar||(!avatarChanged&&avatarKey)}}" bindtap="tap" data-a="resetAvatar" class="avatar-reset" aria-role="button">恢复默认</div>
+</div>
+<div class="avatar-caption">{{online?'保存后，当前家庭成员可以看到你的头像。':'头像仅保存在当前设备。'}}</div>
+<div wx:if="{{avatarError}}" class="hint">{{avatarError}}</div>
+</block>
+<block wx:if="{{online&&modal==='nickname'}}">
+<label>我的昵称<input disabled="{{pendingAction==='nickname'}}" maxlength="16" value="{{nickname}}" placeholder="输入昵称" data-k="nickname" bindinput="input"/></label>
+<div class="btn" bindtap="tap" data-a="nickname">{{pendingAction==='nickname'?'保存中…':avatarBusy?'请稍候…':'保存'}}</div>
 </block>
 
 <block wx:if="{{modal==='myFamily'}}">
@@ -842,11 +934,8 @@ body:has(.mask){overflow:hidden}
     data-v="{{index}}"
   >
     <div class="portrait portrait-{{index}}">
-      <img
-        wx:if="{{index===2}}"
-        src="/assets/chef.svg"
-        alt=""
-      />{{index===2?'':item.slice(0,1)}}
+      <img wx:if="{{avatars[index]}}" src="{{avatars[index]}}" alt="" />
+      <span wx:if="{{!avatars[index]}}">{{item.slice(0,1)}}</span>
     </div>
     <div class="grow">
       <div class="name">{{item}}</div>
@@ -861,7 +950,6 @@ body:has(.mask){overflow:hidden}
   </div>
 </block>
 <block wx:if="{{modal==='profile'}}">
-  <div class="heading">编辑资料</div>
   <label
     >我的昵称<input
       placeholder="输入昵称"
@@ -1055,7 +1143,7 @@ body:has(.mask){overflow:hidden}
 <input disabled="{{submitting}}" maxlength="120" placeholder="给大厨留言，比如少放辣" value="{{note}}" data-k="note" bindinput="input"/>
 <div wx:if="{{pickedCount}}" class="btn" bindtap="tap" data-a="submit" data-v="0">{{submitting?'正在提交…':mine?'更新我的点单':'提交点单'}}</div></block>
 <block wx:if="{{online&&!hasFamily&&modal==='families'}}"><div class="heading">创建家庭</div>
-<div class="hint">每人只能加入一个家庭。创建后，其他入家申请将失效。</div>
+<div class="hint">已有邀请？直接打开家人发来的微信卡片。每人只能加入一个家庭。创建后，其他入家申请将失效。</div>
 <input placeholder="输入新家庭名称" maxlength="12" data-k="newHome" bindinput="input"/><div class="btn" bindtap="tap" data-a="create" data-v="0">{{pendingAction==='create'?'创建中…':'创建家庭'}}</div></block>
 <block wx:if="{{modal==='wish'}}"><div class="heading">想吃什么？</div><div class="muted">意向只发给大厨。等大厨上架后，再到菜单里点菜。</div>
 <input placeholder="想吃的菜名" maxlength="16" data-k="wishName" value="{{wishName}}" bindinput="input"/>
@@ -1082,12 +1170,19 @@ const wx = {
   getStorageSync: (k) => JSON.parse(localStorage.getItem(k)),
   setStorageSync: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
   showToast: ({ title }) => alert(title),
-  chooseMedia({ success }) {
+  requirePrivacyAuthorize: ({ success }) => success(),
+  chooseMedia({ success, fail }) {
     const file = document.createElement('input')
     file.type = 'file'
     file.accept = 'image/*'
+    file.oncancel = () => fail?.({ errMsg: 'cancel' })
     file.onchange = () => {
+      if (!file.files.length) return file.oncancel()
       const img = new Image()
+      img.onerror = () => {
+        URL.revokeObjectURL(img.src)
+        fail?.({ errMsg: 'invalid image' })
+      }
       img.onload = () => {
         const c = document.createElement('canvas'),
           scale = Math.min(1, 640 / Math.max(img.width, img.height))
@@ -1201,6 +1296,7 @@ function Page(p) {
   }
   Object.assign(p.data, {
     guide: false,
+    focusDish: '',
     submitting: false,
     pendingAction: '',
     pendingTarget: '',
@@ -1218,6 +1314,9 @@ function require(id){return bundle[id]}
 ;(function(module){function day(d = new Date()) {
   const cn = new Date(d.getTime() + 8 * 3600000)
   return cn.toISOString().slice(0, 10)
+}
+function shiftDate(id, by) {
+  return new Date(Date.parse(id) + by * 86400000).toISOString().slice(0, 10)
 }
 function calendar(selected, now = new Date()) {
   const today = day(now)
@@ -1298,6 +1397,7 @@ function canAdvance(status, next) {
 module.exports = {
   hasChanges,
   day,
+  shiftDate,
   calendar,
   archive,
   toggle,
@@ -1433,6 +1533,104 @@ function persist(data) {
 module.exports = { categories, family, load, persist }
 
  bundle["../services/local"]=module.exports})({})
+;(function(module){// Keep a selection in the editor until the user explicitly saves the profile.
+function beginAvatar(page) {
+  page.avatarTask = null
+  page.profileAttempt = null
+  return {
+    avatarBusy: false,
+    avatarError: '',
+    avatarChanged: false,
+    draftAvatar: page.data.avatar || ''
+  }
+}
+function chooseAvatar(page) {
+  if (page.data.avatarBusy || page.data.pendingAction === 'nickname') return
+  const task = {}
+  page.avatarTask = task
+  const valid = () =>
+    page.avatarTask === task &&
+    !page.closed &&
+    ['profile', 'nickname'].includes(page.data.modal)
+  const finish = (avatarError = '', image = '') => {
+    if (!valid()) return
+    page.avatarTask = null
+    page.setData({
+      avatarBusy: false,
+      avatarError,
+      ...(image ? { draftAvatar: image, avatarChanged: true } : {})
+    })
+  }
+  const fail = () => finish('图片处理失败，请换一张照片')
+  const preview = (url) => {
+    if (url.length > 450000) return finish('图片过大，请换一张较小的照片')
+    finish('', url)
+  }
+  const choose = () => {
+    if (!valid()) return
+    wx.chooseMedia({
+      count: 1,
+      mediaType: ['image'],
+      sizeType: ['compressed'],
+      sourceType: ['album', 'camera'],
+      fail: (e) =>
+        finish(
+          /cancel/i.test(e?.errMsg || '')
+            ? ''
+            : '选图失败，请检查相册或相机权限'
+        ),
+      success: (r) => {
+        if (!valid()) return
+        const src = r.tempFiles?.[0]?.tempFilePath
+        if (!src) return fail()
+        if (src.startsWith('data:image/jpeg;base64,')) return preview(src)
+        if (!wx.compressImage || !wx.getFileSystemManager) return fail()
+        wx.compressImage({
+          src,
+          quality: 78,
+          compressedWidth: 480,
+          fail,
+          success: ({ tempFilePath }) => {
+            if (!valid()) return
+            wx.getFileSystemManager().readFile({
+              filePath: tempFilePath,
+              encoding: 'base64',
+              fail,
+              success: ({ data }) => {
+                const type = data.startsWith('/9j/')
+                  ? 'jpeg'
+                  : data.startsWith('iVBOR')
+                    ? 'png'
+                    : ''
+                if (!type) return finish('请选择 JPG 或 PNG 照片')
+                preview('data:image/' + type + ';base64,' + data)
+              }
+            })
+          }
+        })
+      }
+    })
+  }
+  page.setData({ avatarBusy: true, avatarError: '' })
+  if (!wx.requirePrivacyAuthorize || !wx.chooseMedia)
+    return finish('请升级微信后再选图')
+  wx.requirePrivacyAuthorize({
+    success: choose,
+    fail: () => finish('未获得选图授权，原头像已保留')
+  })
+}
+function resetAvatar(page) {
+  page.avatarTask = null
+  page.setData({
+    avatarChanged: true,
+    draftAvatar: '',
+    avatarError: '',
+    avatarBusy: false
+  })
+}
+module.exports = { beginAvatar, chooseAvatar, resetAvatar }
+
+ bundle["../services/avatar"]=module.exports})({})
 ;(function(module){const { categories, load, persist } = require('../services/local')
 const {
   day,
@@ -1816,11 +2014,9 @@ module.exports = () => ({
 
  bundle["../pages/demo"]=module.exports})({})
 ;(function(module){// Personal records belong to a demo member, independent of the shared order.
-const { day, aggregate } = require('../domain/meal')
+const { day, aggregate, shiftDate } = require('../domain/meal')
+const { beginAvatar, chooseAvatar, resetAvatar } = require('../services/avatar')
 const weekNames = [...'一二三四五六日']
-function shiftDate(id, by) {
-  return new Date(Date.parse(id) + by * 86400000).toISOString().slice(0, 10)
-}
 function logView(home, state, today) {
   const profile = home.profiles?.[state.who] || {}
   const logs = profile.logs || {}
@@ -1934,6 +2130,11 @@ module.exports = function withProfile(demo) {
       )
       if (state.tab === 3) {
         patch.display = patch.people[state.who]
+        patch.avatars = defaultNames.map(
+          (_, i) => home.profiles?.[i]?.avatar || ''
+        )
+        patch.avatar = patch.avatars[state.who]
+        patch.avatarKey = ''
         Object.assign(patch, logView(home, state, today))
       }
       return refresh.call(this, patch)
@@ -1953,13 +2154,22 @@ module.exports = function withProfile(demo) {
       const profile = this.h.profiles?.[s.who] || {}
       switch (a) {
         case 'profile':
-          return this.setData({ modal: a, draftName: s.people[s.who] })
+          return this.setData({
+            ...beginAvatar(this),
+            modal: a,
+            draftName: s.people[s.who]
+          })
+        case 'avatar':
+          return chooseAvatar(this)
+        case 'resetAvatar':
+          return resetAvatar(this)
         case 'saveProfile': {
+          if (s.avatarBusy) return
           const name = s.draftName.trim()
           if (!name) return this.tip('请填写昵称')
           if (s.people.some((x, i) => i !== s.who && x === name))
             return this.tip('请换一个不同的昵称')
-          return this.saveProfile({ name })
+          return this.saveProfile({ name, avatar: s.draftAvatar || '' })
         }
         case 'taste':
           return this.setData({

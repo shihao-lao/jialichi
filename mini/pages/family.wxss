@@ -7,14 +7,24 @@
 .account {
   min-height: 225rpx;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  width: 52%;
+  align-items: center;
+  gap: 22.5rpx;
+  width: 65%;
+}
+.account-copy {
+  min-width: 0;
+}
+.account .account-avatar {
+  width: 127.5rpx;
+  height: 127.5rpx;
+  border: 6.75rpx solid #fff8df;
+  box-shadow: 0 7.5rpx 15rpx #9752171a;
+  background: #fff0ca;
+  font-size: 52.5rpx;
 }
 .account-name {
   max-width: 100%;
-  font-size: 57rpx;
+  font-size: 49.5rpx;
   font-weight: 900;
   line-height: 1.3;
   letter-spacing: 1.13rpx;
@@ -28,13 +38,14 @@
 }
 .profile-art {
   position: absolute;
-  width: 322.5rpx;
-  height: 202.5rpx;
+  width: 232.5rpx;
+  height: 172.5rpx;
   bottom: 60rpx;
   right: 34.5rpx;
   display: block;
 }
 .profile-edit {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   font-weight: 600;
@@ -104,6 +115,49 @@
 .portrait image {
   height: 100%;
   width: 100%;
+}
+.avatar-editor,
+.avatar-choose,
+.avatar-label {
+  display: flex;
+  align-items: center;
+}
+.avatar-editor {
+  gap: 22.5rpx;
+}
+.avatar-choose {
+  flex: 1;
+  gap: 22.5rpx;
+}
+.avatar-editor .avatar-preview {
+  width: 135rpx;
+  height: 135rpx;
+  font-size: 52.5rpx;
+  box-shadow: 0 0 0 6rpx #fff4d7;
+}
+.avatar-label,
+.avatar-reset {
+  font-size: max(14px, 27.75rpx);
+  min-height: 44px;
+  color: #674319;
+  font-weight: 600;
+}
+.avatar-label {
+  gap: 11.25rpx;
+}
+.avatar-label image {
+  width: 41.25rpx;
+  height: 41.25rpx;
+}
+.avatar-reset {
+  line-height: 44px;
+  color: #705d4c;
+}
+.avatar-caption {
+  margin: 22.5rpx 0 37.5rpx;
+  font-size: max(13px, 25.5rpx);
+  line-height: 1.6;
+  color: #766454;
 }
 .portrait-0 {
   background: #ffddcc;

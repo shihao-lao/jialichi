@@ -1,7 +1,13 @@
 import { meals } from './meals'
+import { diary } from './diary'
 import { wishes } from './wishes'
 import { dishes } from './dishes'
-import { addMember, family, lockMembership } from './family'
+import {
+  addMember,
+  family,
+  FAMILY_MEMBER_LIMIT,
+  lockMembership
+} from './family'
 import { createServer } from 'node:http'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { transaction, Failure, check, clean, hash, type Context } from './db'
@@ -9,6 +15,7 @@ import { wechat, loginLimiter } from './auth'
 import { pool } from './db'
 async function route(ctx: Context) {
   const { c, uid, fid, method, path, b } = ctx
+  if (!fid && path.startsWith('/v1/me/diary/')) return diary(ctx)
   if (method === 'DELETE' && path === '/v1/sessions') {
     await c.query('delete from sessions where uid=$1', [uid])
     return { ok: true }
@@ -18,14 +25,18 @@ async function route(ctx: Context) {
     const profile = (
       await c.query(
         `
-      select u.id as uid,u.name, floor(extract(epoch from clock_timestamp())*1000)::float8 as "serverTime",
+      select u.id as uid,u.name,u.avatar_key as "avatarKey",
+      floor(extract(epoch from clock_timestamp())*1000)::float8 as "serverTime",
       coalesce((select json_agg(json_build_object('id',f.id,'name',f.name,'role',m.role,
-        'canInvite',m.role<>'member',
-        'hasOtherMembers',exists(select 1 from family_members x where x.family_id=f.id and x.uid<>u.id),
+        'memberCount',members.total,'memberLimit',$2::int,
+        'canInvite',m.role<>'member' and members.total<$2::int,
+        'hasOtherMembers',members.total>1,
         'hasDishes',exists(select 1 from dishes d where d.family_id=f.id),
         'hasLiveDishes',exists(select 1 from dishes d where d.family_id=f.id and d.live))
         order by f.name,f.id)
-        from family_members m join families f on f.id=m.family_id where m.uid=u.id),'[]') as homes,
+        from family_members m join families f on f.id=m.family_id
+        cross join lateral (select count(*)::int as total from family_members x where x.family_id=f.id) members
+        where m.uid=u.id),'[]') as homes,
       coalesce((select json_agg(json_build_object('id',j.id,'familyId',f.id,'name',f.name,
         'state',case when j.status<>'pending' then j.status when i.revoked then 'revoked'
           when i.expires<=now() then 'expired' else 'pending' end,
@@ -33,7 +44,7 @@ async function route(ctx: Context) {
         from join_requests j join invitations i on i.id=j.invite join families f on f.id=j.family_id
         where j.uid=u.id),'[]') as applications
       from users u where u.id=$1`,
-        [uid]
+        [uid, FAMILY_MEMBER_LIMIT]
       )
     ).rows[0]
     return {
@@ -115,7 +126,14 @@ export function createApi(identity = wechat) {
       if (method === 'GET' && (url === '/health' || url === '/ready')) {
         if (url === '/ready') {
           try {
-            await pool.query('select 1 from sessions limit 0')
+            // The deployment waits for this check before uploading the client.
+            await pool.query(
+              'select u.avatar, u.avatar_key, f.member_slot, d.foods from sessions s, users u, family_members f, diary_entries d limit 0'
+            )
+            const ready = await pool.query(
+              "select name from migrations where name in ('009.sql','010.sql','011.sql')"
+            )
+            if (ready.rowCount !== 3) throw new Error('Incomplete migration')
           } catch {
             throw new Failure(503, '服务未就绪', 'DB_UNAVAILABLE')
           }
@@ -197,6 +215,15 @@ export function createApi(identity = wechat) {
         }
         const ctx = { c, uid, fid, role, path, method, b }
         if (method === 'GET') return route(ctx)
+        if (path === '/v1/join-requests' && method === 'POST') {
+          // Take the same family lock as approval/closure before locking a
+          // receipt or invitation. A closed family's receipts are invalid.
+          const home = await c.query(
+            'select f.id from families f join invitations i on i.family_id=f.id where i.digest=$1 for update of f',
+            [hash(clean(b.token, 100))]
+          )
+          check(home.rowCount, 404, '邀请无效', 'INVITE_INVALID')
+        }
         const fp = hash(method + url + raw)
         await c.query('select pg_advisory_xact_lock(hashtext($1))', [
           uid + requestId

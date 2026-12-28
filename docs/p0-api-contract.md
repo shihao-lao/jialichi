@@ -1,22 +1,69 @@
 # 家里吃 P0 联调契约
 
-2026-12-13 · 路径前缀 /v1，以下 F 代表 /families/{familyId}。示例里的短 ID 代表 UUID。除登录外发送 Authorization: Bearer <session>。微信端可继续用 POST 加 X-Jlc-Action: update 代替 PATCH。
+2026-12-24 · 路径前缀 /v1，以下 F 代表 /families/{familyId}。示例里的短 ID 代表 UUID。除登录外发送 Authorization: Bearer <session>。微信端可继续用 POST 加 X-Jlc-Action: update 代替 PATCH。
+
+<a id="release"></a>
+
+## 9.3 个人记录与家庭扩展
+
+本地候选已通过 PostgreSQL 16 接口测试，远端尚未交付。以下为完整路径。登录后带 Authorization 和独立 X-Request-Id，写请求 Content-Type 为 application/json。超时按原路径、方法、请求号与原始字节重试。只从会话认人，日记不传 uid、familyId、查询参数或额外字段。无家庭、待审、换家均可读写。
+
+- GET /v1/me/diary/2026-12-01/2026-12-24 使用北京时间 YYYY-MM-DD，包含首尾，最多 31 天，截止今天。slot 0/1/2 表示早午晚。updatedAt 为 Unix 毫秒。无记录不返回，删除项只留版本。近七天取今天及前六天，客户端跳过删除项，按餐去重统计，长辈偏好按账号留本机。
+
+```json
+{"data":{"today":"2026-12-24","entries":[{"date":"2026-12-23","slot":0,"foods":["白粥","鸡蛋"],"feeling":"","version":1,"updatedAt":1797984000000},{"date":"2026-12-23","slot":1,"version":2,"deleted":true}]},"requestId":"read-1"}
+```
+
+- PUT /v1/me/diary/2026-12-23/0 全量保存。foods 原数组 1–20 项，每项去首尾空白后 1–32 个 UTF-16 单元，精确同名保留首项。feeling 可省略或传空串清除，去首尾空白后最多 200 个 UTF-16 单元。仅保存本人主动选择或输入的文字。首次 version 为 0，后续用最近读取的整数版本。
+
+```json
+{"foods":["白粥","鸡蛋"],"feeling":"","version":0}
+```
+```json
+{"data":{"date":"2026-12-23","slot":0,"version":1,"updatedAt":1797984000000},"requestId":"save-1"}
+```
+
+- DELETE /v1/me/diary/2026-12-23/0 二次确认后发 JSON 请求体。重新记录用删除后的版本。所有写成功后重新 GET，重放回执仅说明原操作成功。
+
+```json
+{"version":1}
+```
+```json
+{"data":{"date":"2026-12-23","slot":0,"version":2,"deleted":true},"requestId":"delete-1"}
+```
+
+日期非法、未来、范围或字段错误返回 422 INVALID_INPUT。同号改内容为 409 REQUEST_MISMATCH。版本过期或删除缺失项时保留输入，重新拉取让本人核对，禁止自动覆盖。
+
+```json
+{"code":409,"errorCode":"DIARY_CONFLICT","message":"记录已变化，请刷新后核对","requestId":"save-2"}
+```
+
+- GET /v1/families/{familyId}/wishes 原列表项增加 dishId，例如 `{"id":"w","name":"汤","note":"","author":"小满","state":"published","live":true,"dishId":"d"}`。只对本家已采纳且上架的关联菜给 ID。null 或旧版缺字段时回菜单，禁止按菜名匹配或自动下单。
+- POST /v1/families/{familyId}/close-empty 唯一管理员二次确认后发 `{}`，成功 `{"data":{"closed":true},"requestId":"close-1"}`。仅空轮询、邀请或申请允许关闭，原链接失效。403 ROLE_FORBIDDEN 表示非管理员。409 FAMILY_NOT_EMPTY 请转让或申请人工处理。丢响应或原家庭 404 先查 /me，禁止替换为新家庭 ID 重放。
 
 ## 首次进入
 
 1. POST /sessions 提交 `{"code":"微信临时码","name":"小满"}`，name 可省略。返回 data 中的 token、uid，会话有效期 7 天。DELETE /sessions 注销当前用户全部会话。邀请参数由客户端跨登录保留，登录本身不入家。
 2. GET /me 读取同一数据库快照。原有 uid、name、homes 保留，新增 hasPending 和 applications，只返回本人申请。serverTime 是数据库 Unix 时间戳（毫秒，例如 1797177600000），用于校准手机时钟并按北京时间选择餐次。旧接口缺少该字段时沿用手机时间。没有用户 ID 查询参数。先检查邀请入口，否则有 homes 进入家庭，无家庭且 hasPending 展示等待页，其余显示创建或接受邀请。权限丢失后清理旧家庭视图并重查。
 3. 迁移 007 限制每人同时最多一个家庭，homes 保持数组。旧环境如有多条，按 id 区分，不能合并权限。plan.md T03 的多家庭前提已被单家庭规则替代，现验证跨家拒绝和离家后换家。升级旧库前先核对重复 uid，不能自动删除成员。
-4. POST /families 提交 `{"name":"家里吃"}` 返回 id、name，创建者为 admin。建家或加入后其他待审申请失效。PATCH /me 修改 name。GET F 返回 id、role。homes 每项新增 hasDishes（含下架）、hasLiveDishes、hasOtherMembers、canInvite。admin 和 chef 可邀请，只有 admin 能审批和分配角色。
+4. POST /families 提交 `{"name":"家里吃"}` 返回 id、name，创建者为 admin。建家或加入后其他待审申请失效。PATCH /me 修改 name。GET F 返回 id、role。homes 每项包含 hasDishes（含下架）、hasLiveDishes、hasOtherMembers、memberCount、memberLimit、canInvite。仅未满员时 admin 和 chef 可邀请，只有 admin 能审批和分配角色。
 
 ```json
 {"requestId":"r1","data":{"uid":"u","name":"小满","homes":[],"hasPending":true,"applications":[{"id":"j","familyId":"f","name":"晚饭","state":"pending","canApply":false}]}}
 ```
 ```json
-{"requestId":"r2","data":{"uid":"u","name":"小满","homes":[{"id":"f","name":"晚饭","role":"member","canInvite":false,"hasDishes":true,"hasLiveDishes":false,"hasOtherMembers":true}],"hasPending":false,"applications":[{"id":"j","familyId":"f","name":"晚饭","state":"approved","canApply":false}]}}
+{"requestId":"r2","data":{"uid":"u","name":"小满","homes":[{"id":"f","name":"晚饭","role":"member","memberCount":2,"memberLimit":10,"canInvite":false,"hasDishes":true,"hasLiveDishes":false,"hasOtherMembers":true}],"hasPending":false,"applications":[{"id":"j","familyId":"f","name":"晚饭","state":"approved","canApply":false}]}}
 ```
 
+## 个人头像（迁移 011）
+
+GET /me 和 GET F/members 的成员项新增 avatarKey，无头像时为 null。GET /me/avatar 获取本人头像，GET F/avatars/{avatarKey} 只允许同家在籍成员获取当前成员的对应版本。成功返回 data 中的 avatarKey 和 image（JPEG data URL）。已移除、被替换或不属于本家的图片返回 404。申请人与邀请预览不包含头像。
+
+PATCH /me 可同时提交 name 与 avatar，至少一项。省略 avatar 保留原图，传 null 恢复默认，传无前缀的 JPG 或 PNG Base64 上传。服务端限制原图 1 MiB、2000 万像素，自动旋转并居中裁成 256 × 256 JPEG。头像和昵称原子保存。含 avatar 时成功返回 {ok:true,avatarKey}，回执不含图片。先升级后端，再发客户端。
+
 ## 邀请和申请
+
+每家最多 10 人，包含管理员、大厨和普通家人。GET F/members 另返回 memberLimit 和 canInvite，当前人数取 members.length。邀请和待审申请不占名额，审批通过时再次核对人数。满员后生成邀请、新申请人预览或提交申请、批准待审申请均返回 409 FAMILY_FULL。已有成员和已申请者仍可查询自己的状态。满员不会撤销邀请或拒绝待审申请，空出名额后可在有效期内重新审批。
 
 POST F/invites 返回 id 和一次性展示的 token，链接默认 24 小时有效。DELETE F/invites/{id} 撤销。POST /join-requests 提交 `{"token":"链接令牌","apply":false}` 检查，改为 true 提交。每次主动刷新使用新请求 ID，等待期间可直接 GET /me。示例为同一家庭已申请时的 data。
 
@@ -80,6 +127,9 @@ code 仍为 HTTP 数字，新增 errorCode。前端保留 requestId 排查，避
 | 404 | INVITE_INVALID / INVITE_EXPIRED / INVITE_REVOKED | 分别提示无效、过期、撤销，请重新分享 |
 | 404 | NOT_FOUND | 资源不可用，刷新列表 |
 | 409 | HAS_FAMILY / APPLICATION_CLOSED / INVITE_CREATED | 查家庭、刷新审批列表或重新生成链接 |
+| 409 | FAMILY_FULL | 提示“家庭已满，最多 10 人”，刷新成员列表，保留待审申请，勿提示链接失效 |
+| 409 | FAMILY_NOT_EMPTY | 禁止关闭，转让管理权或联系人工处理 |
+| 409 | DIARY_CONFLICT | 保留输入，重查该餐和删除版本，请本人复核 |
 | 409 | MEAL_CLOSED / MEAL_CHANGED / ORDER_CHANGED | 停止提交、重新核对汇总或重新核对本人订单 |
 | 409 | ROUND_CHANGED / DATE_CHANGED / FUTURE_MEAL | 换轮、刷新日期或等当天开饭 |
 | 422 或 409 | DISH_UNAVAILABLE | 提交或确认时刷新上架列表，保留可用选择 |
@@ -91,7 +141,7 @@ code 仍为 HTTP 数字，新增 errorCode。前端保留 requestId 排查，避
 
 ## 迁移与验收
 
-使用 001–008，新增 AppID 绑定和会话索引，无新服务。启动时自动执行缺失迁移。仅将 DATABASE_URL 指向独立测试库，设置 TEST_DB=1 后运行 npm run integration。测试建临时 schema，模拟微信身份。真机分享、真实登录、弱网重试、跨午夜和双机可见延迟仍须按 RELEASE.md 验证。
+使用 001–011，启动时自动执行缺失迁移。009 为家庭增加 10 人上限，010 新增 diary_entries，不导入样例。011 增加账号头像，已有用户默认无头像。升级前用 `select family_id, count(*) from family_members group by family_id having count(*) > 10` 核对超员情况。如有结果，先由家庭确认成员安排，迁移会停止并保留原关系。仅将 DATABASE_URL 指向独立测试库，设置 TEST_DB=1 后运行 npm run integration。测试建临时 schema，模拟微信身份。真机分享、真实登录、弱网重试、跨午夜和双机可见延迟仍须按 RELEASE.md 验证。
 
 ## V1 登录补充
 

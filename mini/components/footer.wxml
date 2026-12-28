@@ -7,10 +7,30 @@
 <view class="mask" bindtap="tap" data-a="open" data-v=""></view>
 <view class="sheet"><view class="close" bindtap="tap" data-a="open" data-v="" aria-label="关闭">×</view>
 <view wx:if="{{error}}" class="hint">{{error}}</view>
-<block wx:if="{{online&&modal==='nickname'}}">
+<block wx:if="{{online&&modal==='settings'}}">
+  <view class="heading">个人设置</view>
+  <view class="name">长辈模式</view>
+  <view class="hint">首页先看今日三餐，放大记餐文字。只对这台设备上的当前账号生效。</view>
+  <view class="btn" bindtap="tap" data-a="elder">{{elder?'关闭':'开启'}}长辈模式</view>
+</block>
+<block wx:if="{{modal==='nickname'||modal==='profile'}}">
 <view class="heading">编辑资料</view>
-<label>我的昵称<input maxlength="16" value="{{nickname}}" placeholder="输入昵称" data-k="nickname" bindinput="input"/></label>
-<view class="btn" bindtap="tap" data-a="nickname">{{pendingAction==='nickname'?'保存中…':'保存'}}</view>
+<view class="avatar-editor">
+  <view class="avatar-choose" bindtap="tap" data-a="avatar" aria-role="button" aria-label="更换头像，从相册选择或拍照">
+    <view class="portrait avatar-preview">
+      <image wx:if="{{draftAvatar}}" mode="aspectFill" src="{{draftAvatar}}"/>
+      <text wx:if="{{!draftAvatar}}">{{display[0]}}</text>
+    </view>
+    <view class="avatar-label"><image src="/assets/camera.svg"/>{{avatarBusy?'处理图片中…':'更换头像'}}</view>
+  </view>
+  <view wx:if="{{draftAvatar||(!avatarChanged&&avatarKey)}}" bindtap="tap" data-a="resetAvatar" class="avatar-reset" aria-role="button">恢复默认</view>
+</view>
+<view class="avatar-caption">{{online?'保存后，当前家庭成员可以看到你的头像。':'头像仅保存在当前设备。'}}</view>
+<view wx:if="{{avatarError}}" class="hint">{{avatarError}}</view>
+</block>
+<block wx:if="{{online&&modal==='nickname'}}">
+<label>我的昵称<input disabled="{{pendingAction==='nickname'}}" maxlength="16" value="{{nickname}}" placeholder="输入昵称" data-k="nickname" bindinput="input"/></label>
+<view class="btn" bindtap="tap" data-a="nickname">{{pendingAction==='nickname'?'保存中…':avatarBusy?'请稍候…':'保存'}}</view>
 </block>
 <block wx:if="{{!online&&tab===3}}"><include src="../components/profile-sheets.wxml"/></block>
 <block wx:if="{{modal==='history'}}">
@@ -40,7 +60,7 @@
 <input disabled="{{submitting}}" maxlength="120" placeholder="给大厨留言，比如少放辣" value="{{note}}" data-k="note" bindinput="input"/>
 <view wx:if="{{pickedCount}}" class="btn" bindtap="tap" data-a="submit" data-v="0">{{submitting?'正在提交…':mine?'更新我的点单':'提交点单'}}</view></block>
 <block wx:if="{{online&&!hasFamily&&modal==='families'}}"><view class="heading">创建家庭</view>
-<view class="hint">每人只能加入一个家庭。创建后，其他入家申请将失效。</view>
+<view class="hint">已有邀请？直接打开家人发来的微信卡片。每人只能加入一个家庭。创建后，其他入家申请将失效。</view>
 <input placeholder="输入新家庭名称" maxlength="12" data-k="newHome" bindinput="input"/><view class="btn" bindtap="tap" data-a="create" data-v="0">{{pendingAction==='create'?'创建中…':'创建家庭'}}</view></block>
 <block wx:if="{{modal==='wish'}}"><view class="heading">想吃什么？</view><view class="muted">意向只发给大厨。等大厨上架后，再到菜单里点菜。</view>
 <input placeholder="想吃的菜名" maxlength="16" data-k="wishName" value="{{wishName}}" bindinput="input"/>

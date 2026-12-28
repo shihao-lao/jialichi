@@ -32,13 +32,17 @@ Page({
     this.setData({ loading: true, error: '' })
     try {
       if (!wx.getStorageSync('session')) await authenticate()
-      const { homes } = await api('/me')
+      const { homes, uid, hasPending } = await api('/me')
       if (this.closed) return
       const url = this.invite
         ? '/pages/family?invite=' + encodeURIComponent(this.invite)
-        : homes.length
-          ? '/pages/table'
-          : '/pages/family'
+        : !homes.length &&
+            !hasPending &&
+            wx.getStorageSync('elder:' + uid) === true
+          ? '/pages/diary?home=1'
+          : homes.length
+            ? '/pages/table'
+            : '/pages/family'
       wx.reLaunch({
         url,
         fail: () =>

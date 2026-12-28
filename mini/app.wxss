@@ -140,3 +140,10 @@ input {background:#f6f5f1;border-radius:20rpx;padding:0 24rpx;height:92rpx;min-h
   .name {font-size:15px}
   .dish .muted {margin-bottom:10rpx}
 }
+
+.wish-jump {min-height:44px;display:flex;align-items:center;font-weight:700;color:#286744;flex:none}
+.dish.located {outline:2px solid #398452;outline-offset:-2px}
+
+.diary-entry {min-height:56px;padding:14rpx 28rpx;margin-bottom:22rpx;font-size:max(17px,32rpx);font-weight:700}
+.diary-entry text {font-weight:500;color:#316741;font-size:max(14px,26rpx)}
+.diary-entry:active{background:#fff4ce}

@@ -2,6 +2,9 @@
 <view class="app"><include src="../components/header.wxml"/>
 <include src="../components/status.wxml"/>
 <block wx:if="{{tab===1&&ready}}">
+<view wx:if="{{online}}" class="paper diary-entry row" data-a="diary" data-v="{{status===2&&!future?'served':''}}" bindtap="tap">
+  <image class="inline-icon" src="/assets/calendar.svg"/><view class="grow">{{status===2&&!future?'从这顿选我吃过的菜':'记一餐'}}</view><text>仅自己可见 ›</text>
+</view>
 <view class="paper">
   <view class="row receipt">
     <view class="name">{{dateLabel}}{{slots[slot]}}<text class="count"> · {{list.length}} 道{{chef?'':'已点'}}</text></view>

@@ -4,6 +4,9 @@ const { randomUUID } = require('node:crypto')
 const { testDatabase } = require('../tools/test-db')
 const skip = process.env.TEST_DB !== '1'
 test('PostgreSQL 家庭接口', { skip }, async (t) => {
+  // Keep the disposable schema independent from any developer AppID.
+  delete process.env.WX_APP_ID
+  delete process.env.WX_SECRET
   const schema = 'test_' + randomUUID().replaceAll('-', '')
   const admin = new (require('pg').Pool)({
     connectionString: testDatabase()
@@ -23,7 +26,28 @@ test('PostgreSQL 家庭接口', { skip }, async (t) => {
     await admin.end()
   })
   await migrate()
+  await migrate()
+  assert.equal(
+    (
+      await pool.query(
+        "select count(*)::int n from migrations where name='010.sql'"
+      )
+    ).rows[0].n,
+    1
+  )
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  await t.test('发布就绪检查要求迁移 011 已登记，头像字段存在', async () => {
+    const ready = () =>
+      fetch('http://127.0.0.1:' + server.address().port + '/ready')
+    assert.equal((await ready()).status, 200)
+    await pool.query("delete from migrations where name='011.sql'")
+    try {
+      assert.equal((await ready()).status, 503)
+    } finally {
+      await pool.query("insert into migrations(name) values('011.sql')")
+    }
+    assert.equal((await ready()).status, 200)
+  })
   async function call(
     token,
     path,
@@ -42,10 +66,13 @@ test('PostgreSQL 家庭接口', { skip }, async (t) => {
       }
     )
     const result = await r.json()
-    assert.equal(r.status, status, path + JSON.stringify(result))
+    assert.ok(
+      [].concat(status).includes(r.status),
+      path + ' HTTP ' + r.status + ' ' + (result.errorCode || '')
+    )
     assert.equal(result.requestId, key)
-    if (status !== 200) {
-      assert.equal(result.code, status)
+    if (r.status !== 200) {
+      assert.equal(result.code, r.status)
       assert.ok(result.errorCode)
       if (expectedError) assert.equal(result.errorCode, expectedError)
     }
@@ -53,6 +80,73 @@ test('PostgreSQL 家庭接口', { skip }, async (t) => {
   }
   const auth = async (code) =>
     (await call('', '/sessions', 'POST', { code })).token
+  await t.test('账号头像可独立更换和清除，仅当前同家成员可读取', async () => {
+    const sharp = require('sharp')
+    const avatar = (
+      await sharp({
+        create: { width: 320, height: 160, channels: 3, background: '#98af31' }
+      })
+        .png()
+        .toBuffer()
+    ).toString('base64')
+    const user = await auth('portrait-owner')
+    const cook = await auth('portrait-cook')
+    const other = await auth('portrait-other')
+    const id = randomUUID()
+    const save = () =>
+      call(user, '/me', 'PATCH', { avatar, name: '小禾' }, 200, id)
+    const { avatarKey } = await save()
+    assert.ok(avatarKey)
+    assert.equal((await save()).avatarKey, avatarKey)
+    const again = await auth('portrait-owner')
+    const profile = await call(again, '/me')
+    assert.equal(profile.avatarKey, avatarKey)
+    assert.equal(profile.name, '小禾')
+    assert.equal(profile.avatar, undefined)
+    const photo = await call(again, '/me/avatar')
+    const meta = await sharp(
+      Buffer.from(photo.image.split(',')[1], 'base64')
+    ).metadata()
+    assert.deepEqual([meta.format, meta.width, meta.height], ['jpeg', 256, 256])
+    await call(user, '/me', 'PATCH', { avatar: '/9j/AAAA', name: '错误' }, 422)
+    assert.equal((await call(user, '/me')).name, '小禾')
+    await call(user, '/me', 'PATCH', { name: '小米' })
+    assert.equal((await call(user, '/me')).avatarKey, avatarKey)
+    const base =
+      '/families/' +
+      (await call(cook, '/families', 'POST', { name: '试用' })).id
+    const read = base + '/avatars/' + avatarKey
+    await call(cook, read, 'GET', {}, 404)
+    const { token } = await call(cook, base + '/invites', 'POST')
+    await call(user, '/join-requests', 'POST', { token, apply: true })
+    const [wait] = (await call(cook, base + '/members')).pending
+    assert.equal(wait.avatarKey, undefined)
+    await call(cook, base + '/join-requests/' + wait.id, 'PATCH', {
+      approve: true
+    })
+    const group = await call(cook, base + '/members')
+    assert.equal(
+      group.members.find((m) => m.uid === profile.uid).avatarKey,
+      avatarKey
+    )
+    assert.deepEqual(await call(cook, read), photo)
+    await call(other, read, 'GET', {}, 403)
+    await call(cook, base + '/members/' + profile.uid, 'PATCH', {
+      role: 'remove'
+    })
+    await call(cook, read, 'GET', {}, 404)
+    assert.deepEqual(await call(user, '/me/avatar'), photo)
+    const changed = await call(user, '/me', 'PATCH', { avatar })
+    assert.notEqual(changed.avatarKey, avatarKey)
+    await call(user, '/me', 'PATCH', { avatar: null })
+    await save()
+    assert.equal((await call(user, '/me')).avatarKey, null)
+    await call(user, '/me/avatar', 'GET', {}, 404)
+    const receipt = (
+      await pool.query('select result from requests where request_id=$1', [id])
+    ).rows[0]
+    assert.deepEqual(receipt.result, { ok: true, avatarKey })
+  })
   await t.test('并发登录、账号恢复、全端退出与过期清理', async () => {
     const login = () =>
       call('', '/sessions', 'POST', { code: 'same', openid: 'ignored' })
@@ -116,6 +210,11 @@ test('PostgreSQL 家庭接口', { skip }, async (t) => {
   })
   const a = await auth('a'),
     b = await auth('b')
+  const personal = '/me/diary/'
+  const prior = personal + '2024-02-29/1'
+  const priorRange = personal + '2024-02-29/2024-03-01'
+  const privateMeal = { foods: ['合成甲'], feeling: '合成乙', version: 0 }
+  await call(b, prior, 'PUT', privateMeal)
   await call('', '/me', 'GET', {}, 401)
   const id = randomUUID()
   const make = () => call(a, '/families', 'POST', { name: '甲' }, 200, id)
@@ -185,6 +284,8 @@ test('PostgreSQL 家庭接口', { skip }, async (t) => {
   const duplicate = await Promise.all([apply(), apply()])
   assert.equal(duplicate.filter((r) => r.alreadyPending).length, 1)
   assert.equal((await call(b, '/me')).hasPending, true)
+  await call(b, prior, 'PUT', { ...privateMeal, version: 1 })
+  assert.deepEqual((await call(a, priorRange)).entries, [])
   assert.equal((await call(b, '/me')).applications.length, 2)
   await call(b, f, 'GET', {}, 403)
   const pending = (await call(a, f + '/members')).pending
@@ -295,6 +396,7 @@ test('PostgreSQL 家庭接口', { skip }, async (t) => {
   })
   assert.equal((await call(b, f + '/dishes')).length, 0)
   assert.equal((await call(a, f + '/wishes'))[0].state, 'pending')
+  assert.equal((await call(b, f + '/wishes'))[0].dishId, null)
   await call(b, f + '/wishes/' + wish.id + '/decline', 'POST', {}, 403)
   await call(b, f + '/wishes', 'POST', { name: dish.name }, 409)
   await call(
@@ -314,6 +416,11 @@ test('PostgreSQL 家庭接口', { skip }, async (t) => {
   })
   await call(a, f + '/dishes', 'POST', { ...dish, wishId: wish.id }, 409)
   assert.equal((await call(b, f + '/wishes'))[0].state, 'published')
+  const linked = async () =>
+    (await call(b, f + '/wishes')).find((x) => x.id === wish.id).dishId
+  assert.equal(await linked(), meat.id)
+  assert.deepEqual(await call(owner, otherBase + '/wishes'), [])
+  await call(owner, f + '/wishes', 'GET', {}, 403)
   const suggestion = await call(b, f + '/wishes', 'POST', { name: '蒸蛋' })
   await call(a, f + '/wishes/' + suggestion.id + '/decline', 'POST')
   assert.equal(
@@ -337,7 +444,26 @@ test('PostgreSQL 家庭接口', { skip }, async (t) => {
   })
   assert.equal((await call(b, f + '/dishes')).length, 0)
   await call(b, f + '/assets/' + asset, 'GET', {}, 404)
+  assert.equal(await linked(), null)
   await call(a, f + '/members/' + uid, 'PATCH', { role: 'chef' })
+  await call(
+    b,
+    f + '/close-empty',
+    'POST',
+    {},
+    403,
+    undefined,
+    'ROLE_FORBIDDEN'
+  )
+  await call(
+    a,
+    f + '/close-empty',
+    'POST',
+    {},
+    409,
+    undefined,
+    'FAMILY_NOT_EMPTY'
+  )
   const revKey = randomUUID()
   const rev = await call(b, f + '/invites', 'POST', {}, 200, revKey)
   const day = require('../mini/domain/meal').day()
@@ -434,6 +560,27 @@ test('PostgreSQL 家庭接口', { skip }, async (t) => {
   )
   await call(b, order, 'PUT', cart, 409, undefined, 'MEAL_CLOSED')
   await call(a, root + '/ready', 'POST')
+  const dinner = personal + day + '/2'
+  const daily = personal + day + '/' + day
+  assert.deepEqual((await call(b, daily)).entries, [])
+  const chosen = [winner, '米饭']
+  await call(b, dinner, 'PUT', {
+    foods: chosen,
+    version: 0,
+    feeling: privateMeal.feeling
+  })
+  assert.deepEqual((await call(a, daily)).entries, [])
+  for (const route of [
+    '/me',
+    f + '/members',
+    f + '/wishes',
+    f + '/meals/' + day + '/2'
+  ]) {
+    assert.doesNotMatch(
+      JSON.stringify(await call(a, route)),
+      /合成甲|合成乙|米饭/
+    )
+  }
   const readyVersion = (await view(b)).version
   await call(a, f + '/dishes/' + meat.id, 'PATCH', {
     ...dish,
@@ -441,6 +588,7 @@ test('PostgreSQL 家庭接口', { skip }, async (t) => {
     version: 3
   })
   assert.equal((await view(a)).final[0].name, winner)
+  assert.equal(await linked(), meat.id)
   assert.ok((await view(b)).version > readyVersion)
   assert.equal((await view(a)).status, 'READY')
   await call(a, f + '/members/' + uid, 'PATCH', { role: 'member' })
@@ -531,6 +679,7 @@ test('PostgreSQL 家庭接口', { skip }, async (t) => {
   )
   await call(a, f + '/members/' + uid, 'PATCH', { role: 'member' })
   const next = await view(b)
+  assert.deepEqual((await call(b, daily)).entries[0].foods, chosen)
   assert.equal(next.round, 2)
   assert.notEqual(next.id, open.id)
   assert.deepEqual(next.orders, [])
@@ -600,12 +749,21 @@ test('PostgreSQL 家庭接口', { skip }, async (t) => {
   assert.equal((await view(a, 0)).orders.length, 0)
   await client.handle(page, 'submit')
   assert.equal((await view(a, 0)).orders[0].note, '少盐')
+  const sameName = await call(a, f + '/dishes', 'POST', {
+    ...dish,
+    name: '换了名字'
+  })
+  assert.notEqual(sameName.id, meat.id)
+  assert.equal(await linked(), meat.id)
   await call(a, f + '/members/' + uid, 'PATCH', { role: 'remove' })
   assert.equal((await view(a, 0)).orders.length, 0)
   await assert.rejects(() => client.sync(page), /家庭权限/)
   await call(b, order, 'PUT', cart, 403, req, 'NOT_MEMBER')
   await call(b, f + '/assets/' + asset, 'GET', {}, 403)
+  await call(b, prior, 'PUT', { ...privateMeal, version: 2 })
   await call(b, '/families', 'POST', { name: '新家' })
+  await call(b, prior, 'PUT', { ...privateMeal, version: 3 })
+  assert.deepEqual((await call(b, daily)).entries[0].foods, chosen)
   await call(b, f + '/meals/' + day + '/2', 'GET', {}, 403)
   const past = (
     await pool.query(
@@ -625,6 +783,272 @@ test('PostgreSQL 家庭接口', { skip }, async (t) => {
   await call(b, '/sessions', 'DELETE')
   await call(b, '/me', 'GET', {}, 401, undefined, 'AUTH_REQUIRED')
   const hash = require('../dist/db').hash
+  await t.test('008 模拟绑定重复启动和不同 AppID 拦截', async () => {
+    const saved = process.env.WX_APP_ID
+    try {
+      process.env.WX_APP_ID = 'wx0000000000000001'
+      await migrate()
+      await migrate()
+      process.env.WX_APP_ID = 'wx0000000000000002'
+      await assert.rejects(migrate(), /different WX_APP_ID/)
+    } finally {
+      if (saved === undefined) delete process.env.WX_APP_ID
+      else process.env.WX_APP_ID = saved
+    }
+  })
+  await t.test(
+    'T16 北京跨年午夜前拒绝明日，午夜后可记，昨天仍可补记',
+    async () => {
+      const { diary } = require('../dist/diary')
+      const c = await pool.connect()
+      try {
+        // Override only this connection's clock inside a rolled-back test schema.
+        await c.query('begin')
+        await c.query('set local search_path=' + schema + ',pg_catalog')
+        await c.query(
+          "create function clock_timestamp() returns timestamptz language sql as $$ select current_setting('test.clock')::timestamptz $$"
+        )
+        await c.query("set local test.clock='2030-12-31 15:59:59+00'")
+        const write = (date) =>
+          diary({
+            c,
+            uid,
+            path: '/v1' + personal + date + '/2',
+            method: 'PUT',
+            b: privateMeal
+          })
+        await assert.rejects(write('2031-01-01'), { status: 422 })
+        await c.query("set local test.clock='2030-12-31 16:00:00+00'")
+        await write('2031-01-01')
+        await write('2030-12-31')
+        const { today, entries } = await diary({
+          c,
+          uid,
+          path: '/v1' + personal + '2030-12-31/2031-01-01',
+          method: 'GET',
+          b: {}
+        })
+        assert.equal(today, '2031-01-01')
+        assert.deepEqual(
+          entries.map((e) => e.date),
+          ['2030-12-31', '2031-01-01']
+        )
+      } finally {
+        await c.query('rollback')
+        c.release()
+      }
+    }
+  )
+  await t.test(
+    'T14–T18 日记跨账号、校验日期和内容、并发首写、编辑、删除与回执',
+    async () => {
+      const user = await auth('b')
+      const device = await auth('b')
+      const record = (await call(user, priorRange)).entries[0]
+      assert.equal(record.version, 4)
+      assert.equal(record.feeling, privateMeal.feeling)
+      assert.deepEqual((await call(a, priorRange)).entries, [])
+      await call('', priorRange, 'GET', {}, 401)
+      await call(a, priorRange + '?uid=' + uid, 'GET', {}, 422)
+      await call(a, prior, 'DELETE', { uid, version: 4 }, 422)
+      await call(
+        a,
+        prior,
+        'DELETE',
+        { version: 4 },
+        409,
+        undefined,
+        'DIARY_CONFLICT'
+      )
+      for (const bad of [
+        '2024-01-01/2024-02-01',
+        '2023-02-29/2023-03-01',
+        '2024-03-01/2024-02-29',
+        '2024-01-01/9999-12-31',
+        '2024-02-30/2024-03-01',
+        '2024-1-01/2024-01-02'
+      ]) {
+        await call(user, personal + bad, 'GET', {}, 422)
+      }
+      assert.equal(
+        (await call(user, personal + '2024-01-01/2024-01-31')).today,
+        day
+      )
+      for (const bad of [
+        '9999-12-31/0',
+        '0000-01-01/0',
+        '2024-02-30/1',
+        '2024-02-29/3',
+        '2024-02-29/01'
+      ]) {
+        await call(user, personal + bad, 'PUT', privateMeal, 422)
+      }
+      const target = personal + '2024-03-01/0'
+      for (const bad of [
+        { foods: [] },
+        { foods: [' '] },
+        { foods: '饭' },
+        { foods: [1] },
+        { foods: ['x'.repeat(33)] },
+        { foods: Array(21).fill('x') },
+        { feeling: null },
+        { feeling: 'x'.repeat(201) },
+        { version: '0' },
+        { version: -1 },
+        { uid },
+        { familyId: home.id }
+      ]) {
+        await call(user, target, 'PUT', { ...privateMeal, ...bad }, 422)
+      }
+      const save = (who, body, key, status = 200, code = 'DIARY_CONFLICT') =>
+        call(who, target, 'PUT', body, status, key, code)
+      const first = await Promise.all(
+        [user, device].map((who) =>
+          save(who, privateMeal, undefined, [200, 409])
+        )
+      )
+      assert.equal(first.filter(Boolean).length, 1)
+      const key = randomUUID()
+      const edit = { foods: [' 合成甲 ', '白粥', '合成甲'], version: 1 }
+      const [x, y] = await Promise.all(
+        [user, device].map((who) => save(who, edit, key))
+      )
+      assert.deepEqual(x, y)
+      assert.deepEqual(Object.keys(x).sort(), [
+        'date',
+        'slot',
+        'updatedAt',
+        'version'
+      ])
+      assert.ok(Number.isSafeInteger(x.updatedAt))
+      await save(user, privateMeal, key, 409, 'REQUEST_MISMATCH')
+      await save(user, edit, undefined, 409)
+      const entry = (await call(device, priorRange)).entries[1]
+      assert.deepEqual(entry, { ...x, foods: ['合成甲', '白粥'], feeling: '' })
+      const changes = await Promise.all([
+        save(device, { ...privateMeal, version: 2 }, undefined, [200, 409]),
+        call(
+          user,
+          target,
+          'DELETE',
+          { version: 2 },
+          [200, 409],
+          undefined,
+          'DIARY_CONFLICT'
+        )
+      ])
+      assert.equal(changes.filter(Boolean).length, 1)
+      if (changes[1]) await save(device, { ...privateMeal, version: 3 })
+      const version = changes[1] ? 4 : 3
+      const deleteKey = randomUUID()
+      const remove = () =>
+        call(user, target, 'DELETE', { version }, 200, deleteKey)
+      const tomb = await remove()
+      assert.deepEqual(tomb, {
+        date: '2024-03-01',
+        slot: 0,
+        version: version + 1,
+        deleted: true
+      })
+      assert.deepEqual(await save(device, edit, key), x)
+      assert.deepEqual((await call(user, priorRange)).entries[1], tomb)
+      await save(user, privateMeal, undefined, 409)
+      assert.equal(
+        (
+          await pool.query(
+            "select 1 from diary_entries where uid=$1 and entry_date='2024-03-01' and foods is null and feeling is null and updated_at is null",
+            [uid]
+          )
+        ).rowCount,
+        1
+      )
+      await save(device, { ...privateMeal, version: tomb.version })
+      assert.deepEqual(await remove(), tomb)
+      assert.equal(
+        (await call(user, priorRange)).entries[1].version,
+        version + 2
+      )
+      assert.equal(
+        (
+          await pool.query(
+            "select 1 from requests where result::text ~ '合成甲|合成乙|foods|feeling'"
+          )
+        ).rowCount,
+        0
+      )
+      assert.doesNotMatch(JSON.stringify(logs), /合成甲|合成乙|白粥/)
+    }
+  )
+  await t.test(
+    'T15、T18 开饭后只记录本人勾选的两项和外食，不向其他角色返回',
+    async () => {
+      const cook = await auth('snapshot-cook')
+      const person = await auth('snapshot-person')
+      const chef = await auth('snapshot-chef')
+      const member = await auth('snapshot-member')
+      const base =
+        '/families/' +
+        (await call(cook, '/families', 'POST', { name: '选餐' })).id
+      const { token } = await call(cook, base + '/invites', 'POST')
+      for (const who of [person, chef, member]) {
+        const { id } = await call(who, '/join-requests', 'POST', {
+          token,
+          apply: true
+        })
+        await call(cook, base + '/join-requests/' + id, 'PATCH', {
+          approve: true
+        })
+      }
+      await call(
+        cook,
+        base + '/members/' + (await call(chef, '/me')).uid,
+        'PATCH',
+        { role: 'chef' }
+      )
+      const ids = []
+      for (const name of ['甲菜', '乙菜', '丙菜'])
+        ids.push(
+          (
+            await call(cook, base + '/dishes', 'POST', {
+              name,
+              live: true,
+              c: 1
+            })
+          ).id
+        )
+      const view = (who) => call(who, base + '/meals/' + day + '/2')
+      const root = base + '/meals/' + (await view(person)).id
+      await call(person, root + '/orders/me', 'PUT', { ids, orderVersion: 0 })
+      await call(chef, root + '/confirm', 'POST', {
+        ids,
+        mealVersion: (await view(chef)).version
+      })
+      await call(chef, root + '/ready', 'POST', {
+        mealVersion: (await view(chef)).version
+      })
+      assert.deepEqual((await call(person, daily)).entries, [])
+      const foods = (await view(person)).final
+        .filter((d) => d.id !== ids[1])
+        .map((d) => d.name)
+      assert.equal(foods.length, 2)
+      foods.push('合成外食')
+      await call(person, dinner, 'PUT', { ...privateMeal, foods })
+      await call(chef, root + '/next', 'POST', {
+        mealVersion: (await view(chef)).version
+      })
+      await call(cook, base + '/dishes/' + ids[0], 'PATCH', {
+        name: '改名',
+        live: false,
+        c: 1,
+        version: 1
+      })
+      for (const who of [cook, chef, member]) {
+        assert.deepEqual((await call(who, daily)).entries, [])
+        assert.doesNotMatch(JSON.stringify(await view(who)), /合成外食|合成乙/)
+      }
+      assert.deepEqual((await call(person, daily)).entries[0].foods, foods)
+    }
+  )
   await t.test('T03 先转让再退出，加入另一家后不再具有原厨师权限', async () => {
     const cook = await auth('transfer-cook')
     const successor = await auth('successor')
@@ -710,6 +1134,221 @@ test('PostgreSQL 家庭接口', { skip }, async (t) => {
           sample.name
         )
       }
+    }
+  )
+  await t.test(
+    '家庭限十人，最后一个名额只能批准一次，退出后可补位',
+    async () => {
+      const admin = await auth('limit-admin')
+      const { id } = await call(admin, '/families', 'POST', {
+        name: '十人之家'
+      })
+      const base = '/families/' + id
+      const members = () => call(admin, base + '/members')
+      const profile = async () => (await call(admin, '/me')).homes[0]
+      // One admin, one chef and seven ordinary members.
+      await pool.query(
+        `with added as (
+         insert into users(open_id,name)
+         select 'fixture-'||i, '家人'||i from generate_series(1,8) i
+         returning id,open_id
+       )
+       insert into family_members(family_id,uid,role)
+       select $1,id,case when open_id='fixture-1' then 'chef' else 'member' end from added`,
+        [id]
+      )
+      assert.equal((await profile()).memberCount, 9)
+      assert.equal((await profile()).canInvite, true)
+      const { token } = await call(admin, base + '/invites', 'POST')
+      const apply = (user, apply = true, status = 200) =>
+        call(
+          user,
+          '/join-requests',
+          'POST',
+          { token, apply },
+          status,
+          undefined,
+          'FAMILY_FULL'
+        )
+      const users = await Promise.all([auth('limit-a'), auth('limit-b')])
+      const requests = await Promise.all(users.map((user) => apply(user)))
+      const approve = (i, status) =>
+        call(
+          admin,
+          base + '/join-requests/' + requests[i].id,
+          'PATCH',
+          { approve: true },
+          status,
+          undefined,
+          'FAMILY_FULL'
+        )
+      const results = await Promise.all([
+        approve(0, [200, 409]),
+        approve(1, [200, 409])
+      ])
+      assert.equal(results.filter((r) => r?.ok).length, 1)
+      const winner = results.findIndex((r) => r?.ok)
+      const waiting = 1 - winner
+      const full = await members()
+      assert.equal(full.memberLimit, 10)
+      assert.equal(full.members.length, 10)
+      assert.equal(full.canInvite, false)
+      assert.equal((await profile()).canInvite, false)
+      assert.deepEqual(
+        full.pending.map((r) => r.id),
+        [requests[waiting].id]
+      )
+      assert.equal((await apply(users[winner], false)).joined, true)
+      assert.equal((await apply(users[waiting])).alreadyPending, true)
+      await call(
+        admin,
+        base + '/invites',
+        'POST',
+        {},
+        409,
+        undefined,
+        'FAMILY_FULL'
+      )
+      const outsider = await auth('limit-outsider')
+      await apply(outsider, false, 409)
+      await apply(outsider, true, 409)
+      const outsiderMe = await call(outsider, '/me')
+      assert.deepEqual(outsiderMe.applications, [])
+      await assert.rejects(
+        pool.query(
+          "insert into family_members(family_id,uid,role) values($1,$2,'member')",
+          [id, outsiderMe.uid]
+        ),
+        { code: '23514', constraint: 'family_member_limit' }
+      )
+      const uid = (await call(users[winner], '/me')).uid
+      await call(users[winner], base + '/members/' + uid, 'PATCH', {
+        role: 'remove'
+      })
+      assert.equal((await members()).canInvite, true)
+      assert.equal((await apply(outsider, false)).canApply, true)
+      await approve(waiting, 200)
+      assert.equal((await members()).members.length, 10)
+      assert.equal((await call(users[waiting], '/me')).homes[0].id, id)
+    }
+  )
+  await t.test(
+    'T21 空家关闭、旧邀请及旧请求、审批竞态，保留日记和有数据的家庭',
+    async () => {
+      const cook = await auth('empty-owner')
+      const guest = await auth('empty-guest')
+      const create = async () =>
+        '/families/' +
+        (await call(cook, '/families', 'POST', { name: '空家' })).id
+      const base = await create()
+      await call(cook, prior, 'PUT', privateMeal)
+      await call(cook, base + '/meals/' + day + '/0')
+      const link = await call(cook, base + '/invites', 'POST')
+      const request = randomUUID()
+      const apply = (status, key) =>
+        call(
+          guest,
+          '/join-requests',
+          'POST',
+          { token: link.token, apply: true },
+          status,
+          key,
+          'INVITE_INVALID'
+        )
+      await apply(200, request)
+      const key = randomUUID()
+      const close = (status) =>
+        call(cook, base + '/close-empty', 'POST', {}, status, key)
+      assert.deepEqual(await close(200), { closed: true })
+      assert.equal((await call(guest, '/me')).hasPending, false)
+      await apply(404, request)
+      await apply(404)
+      assert.deepEqual((await call(cook, '/me')).homes, [])
+      assert.equal((await call(cook, priorRange)).entries.length, 1)
+      const second = await create()
+      await close(404)
+      assert.equal((await call(cook, second)).role, 'admin')
+      const join = await call(guest, '/join-requests', 'POST', {
+        token: (await call(cook, second + '/invites', 'POST')).token,
+        apply: true
+      })
+      const race = await Promise.all([
+        call(
+          cook,
+          second + '/join-requests/' + join.id,
+          'PATCH',
+          { approve: true },
+          [200, 404]
+        ),
+        call(
+          cook,
+          second + '/close-empty',
+          'POST',
+          {},
+          [200, 409],
+          undefined,
+          'FAMILY_NOT_EMPTY'
+        )
+      ])
+      assert.equal(race.filter(Boolean).length, 1)
+      assert.equal((await call(guest, '/me')).homes.length, race[0] ? 1 : 0)
+      if (race[0]) {
+        await call(
+          guest,
+          second + '/members/' + (await call(guest, '/me')).uid,
+          'PATCH',
+          { role: 'remove' }
+        )
+        await call(cook, second + '/close-empty', 'POST')
+      }
+      for (const seed of [
+        "insert into assets(family_id,image) values($1,'x')",
+        "insert into dishes(family_id,name,c,description,live) values($1,'x',1,'',false)",
+        "insert into wishes(family_id,uid,name,note) select family_id,uid,'x','' from family_members where family_id=$1",
+        "insert into meals(family_id,meal_date,slot,status) values($1,current_date,1,'READY')",
+        'with m as (insert into meals(family_id,meal_date,slot) values($1,current_date,1) returning *) insert into orders(family_id,meal_id,uid,active) select family_id,id,uid,false from m join family_members using(family_id)'
+      ]) {
+        const id = (
+          await pool.query(
+            "insert into families(name) values('test') returning id"
+          )
+        ).rows[0].id
+        const u = (
+          await pool.query(
+            "insert into users(open_id,name) values($1,'test') returning id",
+            [randomUUID()]
+          )
+        ).rows[0].id
+        await pool.query(
+          "insert into family_members(family_id,uid,role) values($1,$2,'admin')",
+          [id, u]
+        )
+        const session = randomUUID()
+        await pool.query(
+          "insert into sessions values($1,$2,now()+interval '1 hour')",
+          [hash(session), u]
+        )
+        await pool.query(seed, [id])
+        await call(
+          session,
+          '/families/' + id + '/close-empty',
+          'POST',
+          {},
+          409,
+          undefined,
+          'FAMILY_NOT_EMPTY'
+        )
+        assert.equal((await call(session, '/me')).homes.length, 1)
+      }
+      const target = await call(a, f + '/invites', 'POST')
+      const approved = await call(cook, '/join-requests', 'POST', {
+        token: target.token,
+        apply: true
+      })
+      await call(a, f + '/join-requests/' + approved.id, 'PATCH', {
+        approve: true
+      })
+      assert.equal((await call(cook, priorRange)).entries.length, 1)
     }
   )
   const trace = logs.filter((x) => x.requestIdHash === hash(req))

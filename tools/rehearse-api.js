@@ -8,13 +8,18 @@ const { testDatabase } = require('./test-db')
 const { day } = require('../mini/domain/meal')
 
 const root = process.cwd()
-const baseline = '675bd1a944ff6c596525f50191582ed44b1ce902'
+const legacy = process.argv.includes('--legacy-006')
+const baseline = legacy
+  ? '675bd1a944ff6c596525f50191582ed44b1ce902'
+  : '65c062a83d593baf1d1a5bab15917cdc579c6477'
+const label = legacy ? '006' : '008'
 
 // Extract only the known server files. Never switch branches or load old .env files.
 function buildPrevious(dir) {
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8' })
   const names = git(
     'ls-tree',
+    '--full-tree',
     '-r',
     '--name-only',
     baseline,
@@ -104,7 +109,7 @@ async function run() {
         note: '少盐',
         orderVersion: 0
       })
-      console.log('006: created order PASS')
+      console.log(label + ': created order PASS')
     })
     await exercise(root, schema, async (call) => {
       const current = await call(view)
@@ -114,14 +119,18 @@ async function run() {
         ids: [dish.id],
         mealVersion: current.version
       })
-      console.log('008: old session, order and confirmation PASS')
+      const diary = '/me/diary/2024-03-01/'
+      for (const slot of [0, 1])
+        await call(diary + slot, 'PUT', { foods: ['sample'], version: 0 })
+      await call(diary + '1', 'DELETE', { version: 1 })
+      console.log('011: old session, order, confirmation and diary PASS')
     })
     await exercise(old, schema, async (call) => {
       const confirmed = await call(view)
       assert.equal(confirmed.status, 'PREPARING')
       assert.equal(confirmed.final[0].name, '番茄汤')
       await call(meal + '/ready', 'POST')
-      console.log('006 API on 008 schema: read and ready PASS')
+      console.log(label + ' API on 011 schema: read and ready PASS')
     })
     await exercise(root, schema, async (call) => {
       const meal = await call(view)
@@ -129,7 +138,16 @@ async function run() {
       assert.equal(meal.orders.length, 1)
       assert.equal(meal.final.length, 1)
       assert.equal(meal.orders[0].note, '少盐')
-      console.log('008: re-upgrade without lost or duplicated orders PASS')
+      const { entries } = await call('/me/diary/2024-03-01/2024-03-01')
+      assert.equal(entries.length, 2)
+      assert.deepEqual(entries[0].foods, ['sample'])
+      assert.deepEqual(entries[1], {
+        date: '2024-03-01',
+        slot: 1,
+        version: 2,
+        deleted: true
+      })
+      console.log('011: re-upgrade, orders, diary and deletion PASS')
     })
   } finally {
     for (const dir of [old, root]) {

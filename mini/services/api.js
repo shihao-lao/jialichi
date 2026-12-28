@@ -1,5 +1,6 @@
 const { baseUrl } = require('../config')
-let pending,
+let owner,
+  pending,
   epoch = 0
 const expired = () =>
   Object.assign(new Error('登录已过期，请重新登录'), { status: 401 })
@@ -53,6 +54,12 @@ async function login(generation) {
   if (epoch !== generation) throw expired()
   if (typeof session?.token !== 'string' || !session.token.trim())
     throw new Error('未获得登录凭证，请重试')
+  // Never replay a write under a different WeChat identity.
+  if (owner && session.uid !== owner) {
+    invalidate()
+    throw expired()
+  }
+  owner = session.uid
   wx.setStorageSync('session', session.token)
 }
 function unique() {
@@ -68,6 +75,7 @@ function authenticate() {
   return pending
 }
 function invalidate() {
+  owner = undefined
   epoch++
   pending = null
   wx.removeStorageSync('session')
@@ -90,9 +98,17 @@ async function api(path, method = 'GET', data = {}, id = unique()) {
     try {
       const result = await send(path, method, data, id)
       if (generation !== epoch) throw expired()
+      if (path === '/me' && method === 'GET' && result.uid) {
+        if (owner && owner !== result.uid) {
+          invalidate()
+          throw expired()
+        }
+        owner = result.uid
+      }
       return result
     } catch (e) {
-      if (generation !== epoch) throw Object.assign(expired(), { stale: true })
+      if (generation !== epoch)
+        throw Object.assign(expired(), { stale: !!token() })
       if (e.status !== 401) throw e
       if (round) {
         if (token() === original) invalidate()
@@ -122,7 +138,10 @@ function message(e) {
   if (Object.hasOwnProperty.call(loginMessages, e.errorCode))
     return loginMessages[e.errorCode]
   if (e.timeout) return '请求超时，请重试'
-  if (e.errorCode === 'FAMILY_FULL') return '家庭人数已满，请联系家庭管理员'
+  if (e.errorCode === 'FAMILY_FULL')
+    return '家庭已满，最多 10 人，空出名额后再试'
+  if (e.errorCode === 'FAMILY_NOT_EMPTY')
+    return '家庭已有成员或记录，请先转让管理权，无法转让时通过意见反馈联系处理'
   if (e.errorCode === 'INVITE_CREATED') return '未能取回上次的卡片，请重新邀请'
   if (e.message === '尚未配置微信登录') return '微信登录暂未配置，请联系管理员'
   if (e.offline) return '网络异常，请检查连接'

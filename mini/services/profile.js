@@ -1,9 +1,7 @@
 // Personal records belong to a demo member, independent of the shared order.
-const { day, aggregate } = require('../domain/meal')
+const { day, aggregate, shiftDate } = require('../domain/meal')
+const { beginAvatar, chooseAvatar, resetAvatar } = require('../services/avatar')
 const weekNames = [...'一二三四五六日']
-function shiftDate(id, by) {
-  return new Date(Date.parse(id) + by * 86400000).toISOString().slice(0, 10)
-}
 function logView(home, state, today) {
   const profile = home.profiles?.[state.who] || {}
   const logs = profile.logs || {}
@@ -117,6 +115,11 @@ module.exports = function withProfile(demo) {
       )
       if (state.tab === 3) {
         patch.display = patch.people[state.who]
+        patch.avatars = defaultNames.map(
+          (_, i) => home.profiles?.[i]?.avatar || ''
+        )
+        patch.avatar = patch.avatars[state.who]
+        patch.avatarKey = ''
         Object.assign(patch, logView(home, state, today))
       }
       return refresh.call(this, patch)
@@ -136,13 +139,22 @@ module.exports = function withProfile(demo) {
       const profile = this.h.profiles?.[s.who] || {}
       switch (a) {
         case 'profile':
-          return this.setData({ modal: a, draftName: s.people[s.who] })
+          return this.setData({
+            ...beginAvatar(this),
+            modal: a,
+            draftName: s.people[s.who]
+          })
+        case 'avatar':
+          return chooseAvatar(this)
+        case 'resetAvatar':
+          return resetAvatar(this)
         case 'saveProfile': {
+          if (s.avatarBusy) return
           const name = s.draftName.trim()
           if (!name) return this.tip('请填写昵称')
           if (s.people.some((x, i) => i !== s.who && x === name))
             return this.tip('请换一个不同的昵称')
-          return this.saveProfile({ name })
+          return this.saveProfile({ name, avatar: s.draftAvatar || '' })
         }
         case 'taste':
           return this.setData({

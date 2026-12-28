@@ -24,7 +24,7 @@ python3 -I /etc/jlc-preview/unpack.py "$tmp/bundle.tar" "$src"
 # This offline runtime contains Node 24, pg and sharp. Refresh it on lock changes.
 base=$(cat /etc/jlc-preview/image)
 (cd "$src" && sha256sum -c /etc/jlc-preview/lock.sha256)
-for path in dist/{api,db,dishes,family,main,meals,wishes}.js server/migrations/00{1..7}.sql site/{index.html,guide/index.html,feedback/index.html,server/inbox.py}; do
+for path in dist/{api,auth,db,diary,dishes,family,main,meals,wishes}.js server/migrations/{001..011}.sql site/{index.html,guide/index.html,feedback/index.html,server/inbox.py}; do
   test -s "$src/$path"
 done
 chmod -R a+rX "$src"
@@ -40,6 +40,11 @@ previous=
 if [[ -n $old ]]; then previous=$(docker inspect -f '{{.Config.Image}}' "$old"); fi
 dc up -d --no-build --pull never --wait --wait-timeout 90 db
 dc exec -T db pg_dump -U postgres -Fc jialichi > "$tmp/test.dump"
+dc exec -T db pg_restore --list < "$tmp/test.dump" >/dev/null
+existing=$(dc exec -T db psql -XAt -v ON_ERROR_STOP=1 -U jlc -d jialichi -c "select to_regclass('public.family_members') is not null")
+if [[ $existing == t ]]; then
+  test "$(dc exec -T db psql -XAt -v ON_ERROR_STOP=1 -U jlc -d jialichi -c 'select count(*) from (select family_id from family_members group by family_id having count(*)>10) oversized')" = 0 || { echo '009 blocked: oversized test family' >&2; exit 1; }
+fi
 mv "$tmp/test.dump" .before-deploy.dump
 
 release=$(mktemp -d "$root/build.XXXXXXXX")
@@ -67,6 +72,7 @@ rollback() {
 }
 trap rollback ERR
 start_api "$image"
+test "$(dc exec -T db psql -XAt -v ON_ERROR_STOP=1 -U jlc -d jialichi -c 'select name from migrations order by name')" = "$(printf '%s.sql\n' {001..011})"
 test "$(dc port api 3409)" = 127.0.0.1:3409
 curl -fsS --max-time 5 http://127.0.0.1:3409/ready | grep -F '"ok":true'
 activate "$release"

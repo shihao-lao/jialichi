@@ -1,0 +1,84 @@
+<view class="journal {{elder?'large':''}}">
+  <view class="sunrise">
+    <view class="row">
+      <view class="grow">
+        <view class="book-title">{{form?form.name:date===today?'今天吃了什么？':'往日三餐'}}</view>
+        <view>{{date}} · 仅自己可见</view>
+      </view>
+      <image mode="aspectFit" src="{{form?'/assets/meal'+form.slot+'.svg':'/assets/pot.svg'}}"/>
+    </view>
+  </view>
+  <view wx:if="{{notice}}" class="result">{{notice}}</view>
+  <view wx:if="{{error}}" class="alert" bindtap="tap" data-a="retry">{{error}} · 点此重新核对</view>
+  <block wx:if="{{form}}">
+    <view class="paper book">
+      <view class="row"><view class="section">吃过的食物</view><view class="link" bindtap="tap" data-a="cancel">取消编辑</view></view>
+      <view wx:if="{{form.foods.length}}" class="tags">
+        <view wx:for="{{form.foods}}" wx:key="*this" class="chip checked" bindtap="tap" data-a="food" data-v="{{item}}" aria-label="移除{{item}}">{{item}} ×</view>
+      </view>
+      <textarea class="foods" auto-height maxlength="-1" value="{{form.extra}}" disabled="{{!!busy}}" cursor-spacing="80" bindinput="input" data-k="extra" placeholder="手填食物或外食，多种用逗号分开"/>
+      <block wx:if="{{choices.length}}">
+        <view class="section">从这顿选我吃过的菜</view>
+        <view class="tags">
+          <view wx:for="{{choices}}" wx:key="food" class="chip {{item.selected?'checked':''}}" bindtap="tap" data-a="food" data-v="{{item.food}}">{{item.selected?'✓ ':'＋'}}{{item.food}}</view>
+        </view>
+      </block>
+      <block wx:if="{{quick.length}}">
+        <view class="section">常吃食物</view>
+        <view class="tags">
+          <view wx:for="{{quick}}" wx:key="food" class="chip {{item.selected?'checked':''}}" bindtap="tap" data-a="food" data-v="{{item.food}}">{{item.selected?'✓ ':'＋'}}{{item.food}}</view>
+        </view>
+      </block>
+      <view class="section">饭后感受（选填）</view>
+      <textarea class="feeling" auto-height maxlength="200" cursor-spacing="100" value="{{form.feeling}}" disabled="{{!!busy}}" data-k="feeling" bindinput="input" placeholder="写一句今天的感受"/>
+      <view class="detail">只供自己回顾，不会发送给家人。点保存后才记录。</view>
+      <view wx:if="{{conflict}}" class="alert">另一端已更改，最新记录为「{{conflict.text}}」<view wx:if="{{conflict.feeling}}">感受 · {{conflict.feeling}}</view>
+        <view class="link" data-a="cancel" bindtap="tap">放弃输入，查看最新记录</view>
+        <view class="link" data-a="review" bindtap="tap">已核对，继续编辑我的输入</view>
+      </view>
+      <view wx:else class="btn save" bindtap="tap" data-a="save">{{busy==='save'?'正在核对…':'保存'+form.name}}</view>
+    </view>
+    <view wx:if="{{form.text&&!conflict}}" class="erase" bindtap="tap" data-a="delete">{{busy==='delete'?'正在核对…':'删除这餐记录'}}</view>
+  </block>
+  <block wx:else>
+    <view wx:if="{{busy}}" class="detail">正在读取记录…</view>
+    <block wx:if="{{rows.length}}">
+      <view class="paper book">
+        <view class="row toolbar">
+          <view class="link" data-a="date" data-v="{{today}}" bindtap="tap">今天</view>
+          <view class="link" data-a="yesterday" bindtap="tap">昨天</view>
+          <view class="link" data-a="expand" bindtap="tap">{{expanded?'收起日历':'查看往日 ▾'}}</view>
+        </view>
+        <block wx:if="{{expanded}}">
+          <view class="row">
+            <view class="link" data-a="month" data-v="-1" bindtap="tap">‹ 上月</view>
+            <view class="section">{{month}}</view>
+            <view class="link {{latest?'disabled':''}}" data-a="month" data-v="1" bindtap="tap">下月 ›</view>
+          </view>
+          <view class="calendar">
+            <view wx:for="{{week}}" wx:key="*this">{{item}}</view>
+            <view wx:for="{{cells}}" wx:key="id" class="cell {{item.id===date?'chosen':''}} {{item.disabled?'disabled':''}} {{item.marked?'marked':''}}" bindtap="tap" data-a="date" data-v="{{item.disabled?'':item.id}}" aria-label="{{item.id}}{{item.marked?'有记录':''}}">{{item.num}}</view>
+          </view>
+          <view class="detail">绿点表示当天有记录</view>
+        </block>
+        <view wx:for="{{rows}}" wx:key="slot" class="row meal" data-a="edit" data-v="{{item.slot}}" bindtap="tap">
+          <image src="/assets/meal{{item.slot}}.svg"/>
+          <view class="grow"><view class="section">{{item.name}}</view>
+            <view>{{item.text||'未记录'}}</view>
+            <view wx:if="{{item.feeling}}" class="detail">感受 · {{item.feeling}}</view>
+            <view wx:if="{{item.stamp}}" class="detail">记录于 {{item.stamp}}</view>
+          </view>
+          <view class="link">{{item.text?'修改':'记一餐'}} ›</view>
+        </view>
+      </view>
+    </block>
+    <view class="btn family" data-a="table" bindtap="tap">{{hasFamily?'去家庭餐桌点菜':'和家人一起点菜'}}</view>
+    <view wx:if="{{rows.length}}" class="paper book">
+      <view class="section">近七天 · 共记录 {{total}} 餐</view>
+      <view class="detail">早餐 {{counts[0]}} 天 · 午餐 {{counts[1]}} 天 · 晚餐 {{counts[2]}} 天</view>
+      <view wx:if="{{total}}" class="section">常吃食物</view>
+      <view class="tags"><text wx:for="{{frequent}}" wx:key="food">{{item.food}} · {{item.count}} 餐</text></view>
+    </view>
+    <view class="link" bindtap="tap" data-a="family">我的 · 个人设置 ›</view>
+  </block>
+</view>

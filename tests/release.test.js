@@ -35,10 +35,24 @@ test('F2 体验包只包含联网运行文件，不能夹带演示身份、本�
     )
   }
   assert.match(read('mini/pages/page.js'), /require\('\.\/online'\)/)
+  for (const file of [
+    'pages/diary.wxss',
+    'pages/diary.json',
+    'domain/diary.js',
+    'services/diary.js',
+    'services/avatar.js',
+    'assets/calendar.svg',
+    'assets/settings.svg'
+  ])
+    assert.ok(read('mini/' + file))
+  assert.match(read('mini/services/diary.js'), new RegExp('/me/diary/'))
+  assert.doesNotMatch(read('mini/pages/diary.js'), /onShare|samples|console/)
+  assert.ok(!fs.existsSync(path.join(dir, 'mini/services/profile.js')))
   const family = read('mini/pages/family.wxml')
   assert.match(family, /components\/account\.wxml/)
   assert.doesNotMatch(family, /components\/profile\.wxml/)
   assert.doesNotMatch(read('mini/components/footer.wxml'), /profile-sheets/)
+  assert.match(read('mini/components/footer.wxml'), /更换头像/)
   assert.match(read('mini/components/account.wxml'), /data-a="profile"/)
   assert.match(read('mini/pages/family.wxss'), /household\.wxss/)
   assert.ok(read('mini/pages/household.wxss'))

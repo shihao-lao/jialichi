@@ -12,11 +12,8 @@
     data-v="{{index}}"
   >
     <div class="portrait portrait-{{index}}">
-      <img
-        wx:if="{{index===2}}"
-        src="/assets/chef.svg"
-        alt=""
-      />{{index===2?'':item.slice(0,1)}}
+      <img wx:if="{{avatars[index]}}" src="{{avatars[index]}}" alt="" />
+      <span wx:if="{{!avatars[index]}}">{{item.slice(0,1)}}</span>
     </div>
     <div class="grow">
       <div class="name">{{item}}</div>
@@ -31,7 +28,6 @@
   </div>
 </block>
 <block wx:if="{{modal==='profile'}}">
-  <div class="heading">编辑资料</div>
   <label
     >我的昵称<input
       placeholder="输入昵称"

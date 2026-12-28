@@ -81,6 +81,8 @@ async function sync(
     s.version === meal.version &&
     s.chef === meal.chef
   ) {
+    if (s.tab === 0 && !s.chef) await refreshWishes(p)
+    if (p.closed || p.base !== base || seq !== p.syncSeq) return
     p.setData({ stamp, error: '' })
     return
   }
@@ -180,7 +182,11 @@ async function sync(
   })
   p.photoList = list
   if (s.tab === 1 && list.length)
-    tablePhotos(p, list).catch(() => {
+    tablePhotos(p, list).catch((e) => {
+      if ([401, 403].includes(e.status) && p.photoList === list)
+        p.run(() => {
+          if (p.photoList === list) throw e
+        }, 'thumbnail')
       // Orders and meal status remain usable without optional images.
     })
   if (notice) wx.showToast({ title: notice, icon: 'none' })
@@ -188,7 +194,9 @@ async function sync(
 function submitted(p) {
   if (p.closed) return
   getApp().receipt = { id: p.data.mealId, round: p.data.round }
-  return wx.redirectTo({ url: '/pages/table' })
+  return wx.redirectTo({
+    url: p.data.elder ? '/pages/table?table=1' : '/pages/table'
+  })
 }
 async function reconcile(p, attempt) {
   const { date, slot, mealId } = p.data

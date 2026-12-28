@@ -19,7 +19,7 @@
   </view>
   <view class="food-list">
     <view class="row list-head"><view class="name">{{categories[cat]}}{{cat?'':'菜品'}}</view><view class="muted">{{menuCount}} 道</view></view>
-    <view wx:for="{{menu}}" wx:key="id" class="dish {{item.picked&&!status?'picked-card':''}}">
+    <view wx:for="{{menu}}" wx:key="id" id="dish-{{item.id}}" class="dish {{focusDish===item.id?'located':''}} {{item.picked&&!status?'picked-card':''}}">
       <image class="pic" mode="aspectFill" src="{{item.img||(online&&item.photoKey&&photos[item.photoKey])||'/assets/pot.svg'}}"/>
       <view class="grow">
         <view class="name">{{item.name}}</view>
@@ -34,7 +34,7 @@
     </view>
     <view wx:if="{{!menuCount&&!status}}" class="empty">
       <block wx:if="{{cat}}">这个分类还没有菜<view class="btn" bindtap="tap" data-a="cat" data-v="0">查看全部</view></block>
-      <block wx:if="{{!cat&&chef}}"><view class="name">今天准备做点什么？</view>
+      <block wx:if="{{!cat&&chef}}"><view class="name">{{future?'明天':'今天'}}准备做点什么？</view>
         <view class="muted">{{dishCount?'先去厨房上架菜品吧':'上传一道拿手菜，让家人来点吧'}}</view>
         <view class="btn" bindtap="tap" data-a="tab" data-v="2">去厨房</view>
       </block>
@@ -45,7 +45,8 @@
     </view>
     <view wx:if="{{!chef&&wishCount}}" class="hint">
       <view class="name">我的意向</view>
-      <view wx:for="{{wishes}}" wx:key="id" class="line row"><view>{{item.name}}</view><view class="green">{{item.state==='pending'?'等大厨回复':item.state==='declined'?'暂不安排':item.live?'已上架，可点菜':'已下架'}}</view></view>
+      <view wx:for="{{wishes}}" wx:key="id" class="line row"><view>{{item.name}}</view><view class="green">{{item.state==='pending'?'等大厨回复':item.state==='declined'?'暂不安排':item.live?'已上架':'已下架'}}</view>
+        <view wx:if="{{online&&item.live&&item.state==='published'}}" class="wish-jump" bindtap="tap" data-a="locate" data-v="{{item.id}}">{{!item.dishId?'请查看菜单':status?'已截止，换一餐':'去点这道菜'}}</view></view>
     </view>
   </view>
 </view>

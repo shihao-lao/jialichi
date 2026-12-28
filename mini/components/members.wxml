@@ -57,7 +57,10 @@
   </view>
   <view wx:for="{{members}}" wx:key="uid" class="roster-line">
     <view class="row roster-person">
-      <view class="portrait portrait-{{index%3}}">{{item.name[0]}}</view>
+      <view class="portrait portrait-{{index%3}}">
+        <image wx:if="{{item.avatarKey&&avatarPhotos[item.avatarKey]}}" mode="aspectFill" src="{{avatarPhotos[item.avatarKey]}}"/>
+        <text wx:else>{{item.name[0]}}</text>
+      </view>
       <view class="grow">
         <view class="name">{{item.name}}<text wx:if="{{uid===item.uid}}" class="muted">（我）</text></view>
         <view class="muted">{{item.role==='admin'?'管理员':item.role==='chef'?'大厨':'家人'}}</view>
@@ -72,5 +75,7 @@
       <view class="danger" bindtap="tap" data-a="remove" data-v="{{item.uid}}">{{pendingAction==='remove'&&pendingTarget===item.uid?'处理中':'移除'}}</view>
     </view>
   </view>
+  <view wx:if="{{admin&&memberCount===1}}" class="leave-family" bindtap="tap" data-a="closeEmpty">{{pendingAction==='closeEmpty'?'正在核对…':'误建家庭？关闭空家庭'}}</view>
+  <view wx:if="{{admin&&memberCount>1}}" class="muted">退出前请通过「管理」转让管理权。</view>
   <view wx:if="{{!admin}}" class="leave-family" bindtap="tap" data-a="remove" data-v="{{uid}}">{{pendingAction==='remove'&&pendingTarget===uid?'退出中…':'退出家庭'}}</view>
 </view>
